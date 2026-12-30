@@ -6,10 +6,15 @@ export default function BoardSoundControls() {
   const [ready, setReady] = useState(soundsReady);
   const [error, setError] = useState('');
 
-  async function enable() {
-    const enabled = await unlockSounds();
-    setReady(enabled);
-    setError(enabled ? '' : 'Звук недоступен. Попробуйте ещё раз.');
+  const enabled = ready && soundsReady() && !settings.muted;
+
+  async function toggle() {
+    if (!soundsReady()) {
+      const unlocked = await unlockSounds();
+      setReady(unlocked);
+      if (unlocked) update({ muted: false });
+      setError(unlocked ? '' : 'Звук недоступен. Попробуйте ещё раз.');
+    } else update({ muted: enabled });
   }
 
   function update(next: Partial<typeof settings>) {
@@ -20,11 +25,11 @@ export default function BoardSoundControls() {
   return (
     <aside className="fixed top-2 right-2 z-[80] bg-black text-white border border-gray-500 p-2 text-sm" aria-label="Звуковые сигналы">
       <div className="flex items-center gap-2 flex-wrap">
-        <button className="btn-ghost text-xs" onClick={enable} onFocus={() => setReady(soundsReady())}>
-          {ready && soundsReady() ? 'Звук включён' : 'Включить звук'}
-        </button>
-        <button className="btn-ghost text-xs" aria-pressed={settings.muted} onClick={() => update({ muted: !settings.muted })}>
-          {settings.muted ? 'Без звука' : 'Выключить звук'}
+        <button className="btn-ghost sound-toggle px-2" aria-label={enabled ? 'Выключить звук' : 'Включить звук'} title={enabled ? 'Выключить звук' : 'Включить звук'} aria-pressed={enabled} onClick={toggle} onFocus={() => setReady(soundsReady())}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" shapeRendering="crispEdges" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            {enabled ? <path d="M16 8h2v8h-2M20 5h2v14h-2" /> : <path d="M2 2l20 20" />}
+          </svg>
         </button>
         <label className="flex items-center gap-1 text-xs">
           Громкость

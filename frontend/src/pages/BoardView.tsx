@@ -30,6 +30,12 @@ function BoardContent() {
   const [roomClosed, setRoomClosed] = useState(false);
   const prevBuzzerState = useRef<string>('idle');
   const prevActiveId = useRef<string | null>(null);
+  const answerPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!gameState?.responseVisible) return;
+    const frame = requestAnimationFrame(() => answerPanel.current?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [gameState?.responseVisible, showQuestion?.id, showQuestion?.answer.length]);
 
   // Re-join the host:<roomCode> room after a socket reconnect (WiFi blip,
   // browser sleep, backend restart) so this board keeps receiving host-only state.
@@ -199,11 +205,11 @@ function BoardContent() {
             <ContentBlocks blocks={showQuestion.content} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
           </div>
 
-          <HintList hints={gameState.revealedHints ?? []} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
+          <HintList autoScroll hints={gameState.revealedHints ?? []} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
 
           {/* Answer — shown when host clicks "Show Answer" */}
           {gameState.responseVisible && (
-            <div className="mt-8 fade-up bg-black/60 border-2 border-jeopardy-gold rounded-xl px-8 py-4 text-center max-w-3xl">
+            <div ref={answerPanel} className="content-reveal-target mt-8 fade-up bg-black/60 border-2 border-jeopardy-gold rounded-xl px-8 py-4 text-center max-w-3xl">
               <div className="text-gray-400 text-lg mb-1 uppercase tracking-widest">Ответ</div>
               <div className="text-jeopardy-gold font-black text-3xl md:text-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
                 <ContentBlocks blocks={showQuestion.answer} />

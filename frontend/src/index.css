@@ -255,3 +255,11 @@
   .retro-final .px-16, .retro-final .px-12 { padding-left: 16px; padding-right: 16px; }
   [aria-label='Звуковые сигналы'] { margin: 4px 4px 0; justify-content: center; }
 }
+
+/* Revealed content starts below the sound toolbar, including on a phone. */
+.retro-question { padding-top: 96px; }
+.content-reveal-target { scroll-margin-top: 96px; }
+@media (max-width: 600px) {
+  .retro-question { padding-top: 132px; }
+  .content-reveal-target { scroll-margin-top: 132px; }
+}

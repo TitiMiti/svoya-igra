@@ -39,6 +39,12 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
   const prevStage = useRef<string | null>(null);
   const prevRevealStep = useRef<string | null>(null);
   const lastTickSecond = useRef<number | null>(null);
+  const answerPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fj.stage !== 'response') return;
+    const frame = requestAnimationFrame(() => answerPanel.current?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [fj.stage]);
 
   useEffect(() => {
     if (fj.stage === 'intro' && prevStage.current !== 'intro') playFinalJeopardy();
@@ -107,7 +113,7 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
           <div className="text-white text-3xl md:text-5xl font-black leading-tight" style={{ textShadow: '2px 2px 0 #000' }}>
             <ContentBlocks blocks={fj.content} playbackKey={`${fj.stage}:${fj.revealedHintCount}`} />
           </div>
-          <HintList hints={fj.revealedHints} playbackKey={`${fj.stage}:${fj.revealedHintCount}`} />
+          <HintList autoScroll hints={fj.revealedHints} playbackKey={`${fj.stage}:${fj.revealedHintCount}`} />
 
           {fj.stage === 'clue' && (
             <div className="mt-10 text-gray-300 text-xl font-bold">Приготовьтесь…</div>
@@ -167,7 +173,7 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
       )}
 
       {fj.stage === 'response' && (
-        <div className="text-center fade-up">
+        <div ref={answerPanel} className="content-reveal-target text-center fade-up">
           <div className="text-gray-400 text-xl uppercase tracking-widest mb-3">Правильный ответ</div>
           <div className="bg-black/60 border-4 border-jeopardy-gold rounded-2xl px-12 py-8 text-jeopardy-gold font-black text-3xl md:text-5xl max-w-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
             <ContentBlocks blocks={fj.answer} />
