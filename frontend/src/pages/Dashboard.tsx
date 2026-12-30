@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hostFetch } from '../lib/hostAuth';
+import AiPackPromptDialog from '../components/shared/AiPackPromptDialog';
 const API = '/api';
 
 type BoardSummary = { id: string; name: string; roundCount: number; hasFinal: boolean; createdAt: string; updatedAt: string };
@@ -10,6 +11,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [showAiPrompt, setShowAiPrompt] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
@@ -84,8 +86,13 @@ export default function Dashboard() {
           <button className="btn-ghost text-lg px-6 py-3" onClick={() => importRef.current?.click()}>
             Загрузить JSON
           </button>
+          <button className="btn-ghost text-lg px-6 py-3" onClick={() => setShowAiPrompt(true)}>
+            Промпт для нейросети
+          </button>
           <input ref={importRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
         </div>
+
+        {showAiPrompt && <AiPackPromptDialog onClose={() => setShowAiPrompt(false)} />}
 
         {/* Create modal */}
         {creating && (
