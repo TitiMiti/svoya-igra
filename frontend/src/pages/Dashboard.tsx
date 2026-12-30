@@ -12,6 +12,9 @@ export default function Dashboard() {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [showAiPrompt, setShowAiPrompt] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [packageError, setPackageError] = useState('');
+  const [exportingId, setExportingId] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
@@ -45,21 +48,38 @@ export default function Dashboard() {
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const text = await file.text();
-    const data = JSON.parse(text);
-    const res = await hostFetch(`${API}/boards`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...data, id: undefined, createdAt: undefined, updatedAt: undefined }),
-    });
-    const board = await res.json();
-    navigate(`/editor/${board.id}`);
+    setPackageError(''); setImporting(true);
+    try {
+      let res: Response;
+      if (file.name.toLowerCase().endsWith('.zip')) {
+        if (file.size > 200 * 1024 * 1024) throw new Error('ZIP слишком большой: максимум 200 МиБ.');
+        const form = new FormData(); form.append('file', file);
+        res = await hostFetch(`${API}/boards/import-zip`, { method: 'POST', body: form });
+      } else if (file.name.toLowerCase().endsWith('.json')) {
+        if (file.size > 10 * 1024 * 1024) throw new Error('JSON слишком большой: максимум 10 МиБ.');
+        let data;
+        try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
+        catch { throw new Error('Не удалось прочитать JSON. Проверьте синтаксис файла.'); }
+        res = await hostFetch(`${API}/boards`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...data, id: undefined, createdAt: undefined, updatedAt: undefined }),
+        });
+      } else throw new Error('Выберите пакет .zip или .json.');
+      const board = await res.json();
+      if (!res.ok) throw new Error(board.error || 'Не удалось загрузить пакет.');
+      navigate(`/editor/${board.id}`);
+    } catch (error) { setPackageError(error instanceof Error ? error.message : 'Не удалось загрузить пакет. Попробуйте ещё раз.'); }
+    finally { setImporting(false); }
   }
 
   async function handleExport(id: string, name: string) {
+    setPackageError('');
+    try {
     const res = await hostFetch(`${API}/boards/${id}?host=1`);
     const board = await res.json();
+    if (!res.ok) throw new Error(board.error || 'Не удалось скачать JSON.');
     const blob = new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -67,6 +87,22 @@ export default function Dashboard() {
     a.download = `${name.replace(/\s+/g, '_')}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    } catch (error) { setPackageError(error instanceof Error ? error.message : 'Не удалось скачать JSON.'); }
+  }
+
+  async function handleZipExport(id: string, name: string) {
+    setPackageError(''); setExportingId(id);
+    try {
+      const res = await hostFetch(`${API}/boards/${id}/export.zip`);
+      if (!res.ok) {
+        const data = await res.json(); throw new Error(data.error || 'Не удалось скачать ZIP.');
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a'); link.href = url;
+      link.download = `${name.replace(/[\\/\s]+/g, '_') || 'game'}.zip`;
+      link.click(); URL.revokeObjectURL(url);
+    } catch (error) { setPackageError(error instanceof Error ? error.message : 'Не удалось скачать ZIP. Попробуйте ещё раз.'); }
+    finally { setExportingId(null); }
   }
 
   return (
@@ -83,14 +119,16 @@ export default function Dashboard() {
           <button className="btn-primary text-lg px-6 py-3" onClick={() => setCreating(true)}>
             + Новый пакет
           </button>
-          <button className="btn-ghost text-lg px-6 py-3" onClick={() => importRef.current?.click()}>
-            Загрузить JSON
+          <button className="btn-ghost text-lg px-6 py-3" disabled={importing} onClick={() => importRef.current?.click()}>
+            {importing ? 'Загрузка пакета…' : 'Загрузить пакет'}
           </button>
           <button className="btn-ghost text-lg px-6 py-3" onClick={() => setShowAiPrompt(true)}>
             Промпт для нейросети
           </button>
-          <input ref={importRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
+          <input ref={importRef} type="file" accept=".json,.zip" className="hidden" disabled={importing} onChange={handleImport} />
         </div>
+        <p className="text-center mb-4">ZIP с game.json и папкой media/ — до 200 МиБ. Можно загрузить и отдельный JSON.</p>
+        {packageError && <p role="alert" className="bg-red-700 text-white p-3 mb-4">{packageError}</p>}
 
         {showAiPrompt && <AiPackPromptDialog onClose={() => setShowAiPrompt(false)} />}
 
@@ -122,7 +160,7 @@ export default function Dashboard() {
         ) : boards.length === 0 ? (
           <div className="retro-empty text-center py-20">
             <p className="text-gray-400 text-xl mb-4">Пакетов пока нет</p>
-            <p className="text-gray-500">Создайте свой пакет или загрузите готовый JSON.</p>
+            <p className="text-gray-500">Создайте свой пакет или загрузите готовый ZIP / JSON.</p>
           </div>
         ) : (
           <section aria-label="Пакеты вопросов">
@@ -135,6 +173,8 @@ export default function Dashboard() {
                 onEdit={() => navigate(`/editor/${board.id}`)}
                 onHost={() => navigate(`/host/${board.id}`)}
                 onExport={() => handleExport(board.id, board.name)}
+                onZipExport={() => handleZipExport(board.id, board.name)}
+                exporting={exportingId === board.id}
                 onDelete={() => handleDelete(board.id, board.name)}
               />
             ))}
@@ -148,12 +188,14 @@ export default function Dashboard() {
 }
 
 function BoardCard({
-  board, onEdit, onHost, onExport, onDelete
+  board, onEdit, onHost, onExport, onZipExport, exporting, onDelete
 }: {
   board: BoardSummary;
   onEdit: () => void;
   onHost: () => void;
   onExport: () => void;
+  onZipExport: () => void;
+  exporting: boolean;
   onDelete: () => void;
 }) {
   const updated = new Date(board.updatedAt).toLocaleDateString('ru-RU');
@@ -168,6 +210,7 @@ function BoardCard({
         <button className="btn-primary text-sm py-1 px-3" onClick={onHost}>▶ Играть</button>
         <button className="btn-ghost text-sm py-1 px-3" onClick={onEdit}>Править</button>
         <button className="btn-ghost text-sm py-1 px-3" onClick={onExport}>↓ JSON</button>
+        <button className="btn-ghost text-sm py-1 px-3" disabled={exporting} onClick={onZipExport}>{exporting ? 'Готовим ZIP…' : 'Скачать ZIP'}</button>
         <button className="btn-danger text-sm py-1 px-3" aria-label={`Удалить пакет «${board.name}»`} onClick={onDelete}>✕</button>
       </div>
     </div>

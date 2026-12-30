@@ -19,6 +19,9 @@ RUN cd frontend && npm run build
 FROM node:22-alpine
 WORKDIR /app
 
+# ZIP imports inspect local media streams without fetching external resources.
+RUN apk add --no-cache ffmpeg
+
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0

@@ -3,8 +3,10 @@ import * as storage from '../storage/boardStorage.js';
 import { requireHostPasscode, hasHostPasscode } from '../middleware/requireHostPasscode.js';
 import { publicBoard } from '../publicBoard.js';
 import { validateQuestionMedia } from '../validateQuestionMedia.js';
+import portablePacksRouter from './portablePacks.js';
 
 const router = Router();
+router.use(portablePacksRouter);
 
 router.get('/', async (_req, res) => {
   const boards = await storage.listBoards();
