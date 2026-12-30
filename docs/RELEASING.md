@@ -37,6 +37,8 @@ FFmpeg requires a C compiler, make, shell, tar and zlib development files on the
 
 Smoke requires all three options, never modifies firewall rules and autoquits. Normal startup also does not modify firewall rules. On Linux a headless graphical backend may use `--ozone-platform=headless`; root-only container test environments may need a Chromium sandbox exception for the smoke process, which is not a supported production launch mode. Production launcher renderers explicitly enable sandbox, context isolation and web security.
 
+Native smoke also rejects a nonempty unmarked data directory with a bounded nonzero exit and unchanged sentinel. A separate disposable full-cleanup fixture extracts the helper module from the installed ASAR, compares its exact bytes with source and launches its worker through the installed Electron executable. Its controller proves the helper is ready and data remains intact while the parent holds a profile file open, then exits. The supervisor verifies helper termination, removal of fixed owned paths and preservation of foreign root files and an outside sentinel. This tests bundled Node/helper behavior on every runner; it is not a claim that every OS-specific file-lock or graphical confirmation scenario was exercised.
+
 ## CI and release coordination
 
 `Desktop builds` uses native Windows x64, macOS Intel x64, macOS Apple Silicon arm64 and Linux x64 standard hosted runners. A runner architecture mismatch fails rather than silently publishing the wrong architecture. Actions are pinned to immutable revisions. No paid runner, signing account or auto-updater is configured.

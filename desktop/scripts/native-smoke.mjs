@@ -1,8 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { initializeData } from '../lib/data.mjs';
+const { extractFile } = createRequire(import.meta.url)('@electron/asar');
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const release = path.join(desktop, 'release');
 const fixture = await fs.mkdtemp(path.join(desktop, '.runtime', 'installed app with spaces '));
@@ -54,6 +57,62 @@ const report = JSON.parse(await fs.readFile(reportFile, 'utf8'));
 assert(report.ok, JSON.stringify(report));
 assert(report.packaged); assert(report.resources.includes(install));
 report.checks.unmarkedDataRefusal = true;
+// Test the exact packaged helper through the installed Electron executable on
+// every native runner, without introducing a destructive product test flag.
+const helperFile = path.join(fixture, 'packaged-full-cleanup.mjs');
+const asar = path.join(install, ...(process.platform === 'darwin' ? ['Contents', 'Resources'] : ['resources']), 'app.asar');
+const helperBytes = extractFile(asar, 'lib/full-cleanup.mjs');
+assert.deepEqual(helperBytes, await fs.readFile(path.join(desktop, 'lib', 'full-cleanup.mjs')));
+await fs.writeFile(helperFile, helperBytes);
+const cleanupData = path.join(fixture, 'full cleanup data');
+const outside = path.join(fixture, 'outside cleanup sentinel');
+await initializeData(cleanupData); await fs.mkdir(outside);
+await fs.writeFile(path.join(outside, 'keep.txt'), 'Outside files must remain unchanged.\n');
+for (const name of ['boards', 'media', 'desktop-profile']) {
+  await fs.mkdir(path.join(cleanupData, name));
+  await fs.writeFile(path.join(cleanupData, name, 'owned.txt'), 'Owned fixture.\n');
+}
+await fs.writeFile(path.join(cleanupData, 'host-access.txt'), 'Disposable fixture credential.\n');
+await fs.writeFile(path.join(cleanupData, 'keep.txt'), 'Foreign root file.\n');
+if (process.platform !== 'win32') await fs.symlink(outside, path.join(cleanupData, 'foreign-link'));
+const proof = path.join(fixture, 'cleanup-parent.json');
+const controller = path.join(fixture, 'cleanup-controller.mjs');
+const bundledNode = process.platform === 'linux' ? path.join(install, 'svoya-igra') : executable;
+await fs.writeFile(controller, `
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { prepareFullCleanup } from ${JSON.stringify(pathToFileURL(helperFile).href)};
+const directory = ${JSON.stringify(cleanupData)};
+const handle = await fs.open(path.join(directory, 'desktop-profile', 'owned.txt'), 'r+');
+const helper = await prepareFullCleanup(directory, ${JSON.stringify(bundledNode)});
+await helper.commit();
+await new Promise(resolve => setTimeout(resolve, 300));
+await handle.stat();
+await fs.access(path.join(directory, 'desktop-profile', 'owned.txt'));
+await fs.writeFile(${JSON.stringify(proof)}, JSON.stringify({ readyBeforeExit: true, dataIntactWhileParentAlive: true, helperPid: helper.pid }));
+process.exit(0);
+`);
+await run(process.execPath, [controller], {}, 0, 15000);
+const cleanupProof = JSON.parse(await fs.readFile(proof, 'utf8'));
+assert(cleanupProof.readyBeforeExit && cleanupProof.dataIntactWhileParentAlive);
+assert(Number.isSafeInteger(cleanupProof.helperPid) && cleanupProof.helperPid > 1);
+async function helperAlive() {
+  try { process.kill(cleanupProof.helperPid, 0); } catch (error) { if (error.code === 'ESRCH') return false; throw error; }
+  // A terminated Unix orphan may await its init reaper; it holds no handles.
+  if (process.platform === 'linux') {
+    const stat = await fs.readFile(`/proc/${cleanupProof.helperPid}/stat`, 'utf8').catch(() => '');
+    if (!stat || stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z ')) return false;
+  }
+  return true;
+}
+const cleanupDeadline = Date.now() + 15000;
+while (await helperAlive() && Date.now() < cleanupDeadline) await new Promise(resolve => setTimeout(resolve, 100));
+assert.equal(await helperAlive(), false, 'Bundled cleanup helper did not terminate');
+assert.deepEqual((await fs.readdir(cleanupData)).sort(), process.platform === 'win32' ? ['keep.txt'] : ['foreign-link', 'keep.txt']);
+assert.equal(await fs.readFile(path.join(cleanupData, 'keep.txt'), 'utf8'), 'Foreign root file.\n');
+assert.equal(await fs.readFile(path.join(outside, 'keep.txt'), 'utf8'), 'Outside files must remain unchanged.\n');
+report.checks.bundledFullCleanup = true;
+report.checks.fullCleanupPreservesForeignFiles = true;
 if (process.platform === 'win32') {
   const uninstaller = (await fs.readdir(install)).find(name => /^Uninstall.*\.exe$/i.test(name));
   assert(uninstaller); await run(path.join(install, uninstaller), ['/S']);
