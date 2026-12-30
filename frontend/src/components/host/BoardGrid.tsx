@@ -5,11 +5,13 @@ export default function BoardGrid({
   answered,
   activeQuestionId,
   onOpenQuestion,
+  disabled = false,
 }: {
   round: Round;
   answered: Set<string>;
   activeQuestionId: string | null;
   onOpenQuestion: (q: Question) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -33,7 +35,7 @@ export default function BoardGrid({
             return (
               <button
                 key={q.id}
-                disabled={isAnswered}
+                disabled={disabled || isAnswered || activeQuestionId !== null}
                 onClick={() => !isAnswered && onOpenQuestion(q)}
                 className={`relative border-2 border-black text-center font-black py-3 text-sm transition-all
                   ${isActive ? 'bg-yellow-500 text-black border-yellow-300' :

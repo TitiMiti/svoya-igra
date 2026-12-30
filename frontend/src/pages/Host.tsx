@@ -34,8 +34,11 @@ export default function Host() {
   const [renameValue, setRenameValue] = useState('');
   const [renameError, setRenameError] = useState('');
   const [tab, setTab] = useState<'players' | 'log' | 'stats'>('players');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
+    function onError({ message }: { message: string }) { setActionError(message); }
+    socket.on('error', onError);
     hostFetch(`${API}/boards/${boardId}?host=1`)
       .then(response => {
         if (!response.ok) throw new Error('Не удалось открыть доску. Проверьте код ведущего и обновите страницу.');
@@ -71,6 +74,7 @@ export default function Host() {
     socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId, passcode: getStoredPasscode() });
 
     return () => {
+      socket.off('error', onError);
       socket.off('game:state');
       socket.off('buzz:winner');
       socket.off('host:created');
@@ -98,7 +102,7 @@ export default function Host() {
   }, [gameState?.activeQuestionId, board, gameState?.currentRoundIndex]);
 
   if (!board || !gameState || !roomCode) {
-    return <div className="flex items-center justify-center h-screen text-gray-400">{loadError || 'Создаём игровую комнату…'}</div>;
+    return <div className="flex items-center justify-center h-screen text-gray-400">{loadError || actionError || 'Создаём игровую комнату…'}</div>;
   }
 
   const answered = new Set(gameState.answeredQuestions);
@@ -111,6 +115,8 @@ export default function Host() {
   }
 
   function openQuestion(q: Question) {
+    if (gameState?.phase !== 'playing') return;
+    setActionError('');
     setBuzzWinner(null);
     setBuzzWinnerId(null);
     const boardHighValue = Math.max(...round.pointValues);
@@ -277,7 +283,7 @@ export default function Host() {
           {!isLastRound && (
             <button
               className={`text-sm py-1 px-3 rounded font-bold ${roundComplete ? 'bg-jeopardy-gold text-jeopardy-dark' : 'btn-ghost'}`}
-              disabled={!!gameState.activeQuestionId}
+              disabled={gameState.phase !== 'playing' || !!gameState.activeQuestionId}
               onClick={nextRound}
             >
               Следующий раунд →
@@ -334,6 +340,13 @@ export default function Host() {
       </div>
 
       {/* Game-over banner */}
+      {actionError && <p role="alert" className="bg-red-700 text-white p-3">{actionError}</p>}
+      {gameState.phase === 'lobby' && (
+        <div className="bg-jeopardy-gold p-4 flex gap-4 items-center flex-wrap">
+          <p>Ожидаем игроков. Поделитесь ссылкой и начните игру.</p>
+          <button className="btn-primary" onClick={() => socket.emit(SOCKET_EVENTS.HOST_START, { roomCode })}>Начать игру</button>
+        </div>
+      )}
       {gameState.phase === 'finished' && (
         <div className="bg-jeopardy-gold text-jeopardy-dark px-4 py-2 flex items-center gap-4 flex-wrap font-bold">
           <span>Игра завершена</span>
@@ -367,6 +380,7 @@ export default function Host() {
             round={round}
             answered={answered}
             activeQuestionId={gameState.activeQuestionId}
+            disabled={gameState.phase !== 'playing'}
             onOpenQuestion={openQuestion}
           />
 
@@ -375,6 +389,7 @@ export default function Host() {
             <button
               className="mt-4 w-full bg-jeopardy-gold text-jeopardy-dark font-black py-3 rounded-lg hover:brightness-110 transition-all"
               onClick={startFinalJeopardy}
+              disabled={gameState.phase !== 'playing'}
             >
               Начать финал
             </button>
@@ -424,7 +439,7 @@ export default function Host() {
                 onClose={closeQuestion}
               />
             ) : (
-              <p className="text-gray-500 text-sm">Выберите стоимость вопроса на табло.</p>
+              <p className="text-gray-500 text-sm">{gameState.phase === 'lobby' ? 'Нажмите «Начать игру», затем выберите вопрос.' : 'Выберите стоимость вопроса на табло.'}</p>
             )}
             {activeQ && gameState.activeQuestion && !gameState.finalJeopardy && <QuestionHints key={activeQ.id} roomCode={roomCode} questionId={activeQ.id} hints={activeQ.hints ?? []} revealedHintCount={gameState.revealedHintCount} />}
           </div>
