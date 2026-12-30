@@ -69,3 +69,5 @@ linux:
       Comment: Вопросы, табло и кнопки игроков
       Terminal: 'false'
 publish: null
+deb:
+  compression: gz

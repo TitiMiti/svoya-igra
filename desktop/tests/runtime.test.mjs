@@ -45,6 +45,19 @@ test('marked fixed data cleanup requires stopped/explicit confirmation and prese
   } finally { await fs.rm(directory, { recursive: true, force: true }); await fs.rm(elsewhere, { recursive: true, force: true }); }
 });
 
+test('initialization refuses to adopt existing unmarked data and never adds a cleanup marker to it', async () => {
+  const directory = await fs.mkdtemp(path.resolve('.context/unmarked existing data '));
+  try {
+    await fs.mkdir(path.join(directory, 'boards')); await fs.mkdir(path.join(directory, 'media'));
+    await fs.writeFile(path.join(directory, 'boards', 'keep.json'), 'original board');
+    await fs.writeFile(path.join(directory, 'media', 'keep.txt'), 'original media');
+    await assert.rejects(initializeData(directory), /не пуста/);
+    await assert.rejects(fs.access(path.join(directory, '.svoya-desktop-owned.json')));
+    assert.equal(await fs.readFile(path.join(directory, 'boards', 'keep.json'), 'utf8'), 'original board');
+    assert.equal(await fs.readFile(path.join(directory, 'media', 'keep.txt'), 'utf8'), 'original media');
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
+});
+
 test('owned child uses packaged-style paths with spaces, skips occupied port, stops, restarts, and keeps its credential private', { timeout: 15000 }, async () => {
   const root = await fs.mkdtemp(path.resolve('.context/runtime with spaces '));
   const resources = path.join(root, 'resources');

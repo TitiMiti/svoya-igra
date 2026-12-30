@@ -26,6 +26,11 @@ export async function initializeData(directory) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const absolute = await assertDataDirectory(directory);
   const file = path.join(absolute, markerName);
+  try { await lstat(file); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    if ((await readdir(absolute)).length) throw new Error('Папка не пуста и не принадлежит desktop-приложению. Существующие файлы сохранены.');
+  }
   let handle;
   try { handle = await open(file, 'wx', 0o600); }
   catch (error) { if (error.code !== 'EEXIST') throw error; }
