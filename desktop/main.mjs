@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { optionsFromArgs } from './lib/options.mjs';
 import { initializeData, defaultDataDir, clearGameData, dataSummary } from './lib/data.mjs';
+import { prepareFullCleanup, takeCleanupFailure } from './lib/full-cleanup.mjs';
 import { GameRuntime } from './lib/runtime.mjs';
 import { runSmoke } from './lib/smoke.mjs';
 import { credentials } from './lib/lan/credentials.mjs';
@@ -78,6 +79,7 @@ async function start() {
     await fs.writeFile(options.report, JSON.stringify(report, null, 2));
     app.exit(report.ok ? 0 : 1); return;
   }
+  if (await takeCleanupFailure(dataDir)) await dialog.showMessageBox({ type: 'error', title: 'Своя игра', message: 'Полное удаление данных не завершилось.', detail: 'Некоторые файлы могли быть заняты или недоступны. Закройте другие программы, использующие папку данных, затем повторите «Удалить все данные приложения и выйти». Посторонние файлы приложение не удаляет.' });
   Menu.setApplicationMenu(null);
   window = new BrowserWindow({
     width: 660, height: 640, minWidth: 450, minHeight: 540, title: 'Своя игра — запуск',
@@ -113,6 +115,17 @@ async function perform(action, payload) {
   }
   if (action === 'data') { await shell.openPath(dataDir); return state(); }
   if (action === 'notices') { await shell.openPath(path.join(app.isPackaged ? process.resourcesPath : path.join(directory, '.runtime'), 'notices')); return state(); }
+  if (action === 'remove-all-data') {
+    if (runtime.status !== 'stopped' || clearing || payload?.confirmation !== 'УДАЛИТЬ ВСЁ') throw new Error('Остановите игру и подтвердите удаление всех данных.');
+    clearing = true;
+    try {
+      const answer = await dialog.showMessageBox(window, { type: 'warning', buttons: ['Сохранить данные', 'Удалить все данные и выйти'], defaultId: 0, cancelId: 0, message: 'Удалить все данные приложения и закрыть его?', detail: 'После закрытия будут удалены ваши наборы, медиа, код ведущего и служебный профиль с кешем. Это действие нельзя отменить. Сначала сохраните нужные наборы в ZIP. Посторонние файлы останутся. Если очистка не завершится, следующий запуск сообщит об ошибке и позволит повторить её.' });
+      if (answer.response !== 1) return state();
+      const helper = await prepareFullCleanup(dataDir);
+      await helper.commit();
+      app.quit(); return { closing: true };
+    } finally { clearing = false; }
+  }
   if (action === 'clear-data') {
     if (runtime.status !== 'stopped' || clearing || payload?.confirmation !== 'УДАЛИТЬ') throw new Error('Остановите игру и подтвердите удаление.');
     clearing = true;

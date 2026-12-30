@@ -39,7 +39,22 @@ export async function initializeData(directory) {
     finally { await handle.close(); }
   }
   await verifyMarker(absolute);
+  await checkCleanupLock(absolute);
   return absolute;
+}
+async function checkCleanupLock(directory) {
+  const file = path.join(directory, '.svoya-desktop-cleanup.json');
+  let info;
+  try { info = await lstat(file); } catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || info.size > 4096) throw new Error('Небезопасный маркер удаления данных.');
+  const lock = JSON.parse(await readFile(file, 'utf8'));
+  if (lock.kind !== 'svoya-igra-desktop-cleanup-v1' || lock.path !== directory || !Number.isSafeInteger(lock.pid) || lock.pid <= 1 || typeof lock.token !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lock.token)) throw new Error('Небезопасный маркер удаления данных.');
+  try { process.kill(lock.pid, 0); }
+  catch (error) {
+    if (error.code !== 'ESRCH') throw new Error('Удаление данных ещё выполняется. Повторите запуск позже.');
+    await rm(file); return;
+  }
+  throw new Error('Удаление данных ещё выполняется. Повторите запуск позже.');
 }
 async function verifyMarker(directory) {
   const filename = path.join(directory, markerName);
