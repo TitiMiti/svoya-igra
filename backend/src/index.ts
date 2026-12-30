@@ -45,7 +45,7 @@ app.use('/api/media', mediaRouter);
 app.get('/api/host/access', requireHostPasscode, (_req, res) => res.json({ ok: true }));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', build: process.env.BUILD_SHA ?? 'development', timestamp: new Date().toISOString() });
 });
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

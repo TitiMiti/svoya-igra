@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /build
 
 # Build backend first: the frontend's @shared/* alias resolves into
@@ -16,11 +16,12 @@ COPY frontend/ frontend/
 RUN cd frontend && npm run build
 
 # ── Production image ──────────────────────────────────────────────────────────
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3001
+ENV HOST=0.0.0.0
 ENV DATA_DIR=/app/data
 
 # Compiled backend

@@ -2,14 +2,16 @@ services:
   app:
     build: .
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     volumes:
-      - jeopardy_data:/app/data
+      - svoya_igra_data:/app/data
     environment:
       NODE_ENV: production
       PORT: "3001"
+      HOST: "0.0.0.0"
+      HOST_PASSCODE: "${HOST_PASSCODE:?Set HOST_PASSCODE in your environment}"
       DATA_DIR: /app/data
     restart: unless-stopped
 
 volumes:
-  jeopardy_data:
+  svoya_igra_data:
