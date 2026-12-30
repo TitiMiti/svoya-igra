@@ -56,6 +56,7 @@ export async function listBoards(): Promise<{ id: string; name: string; roundCou
 }
 
 export async function getBoard(id: string): Promise<Board | null> {
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return null;
   await ensureDir();
   try {
     const raw = await fs.readFile(path.join(BOARDS_DIR, `${id}.json`), 'utf-8');
@@ -91,6 +92,7 @@ export async function updateBoard(id: string, data: Partial<Board> & { categorie
 }
 
 export async function deleteBoard(id: string): Promise<boolean> {
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return false;
   try {
     await fs.unlink(path.join(BOARDS_DIR, `${id}.json`));
     return true;

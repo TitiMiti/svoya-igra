@@ -1,140 +1,50 @@
-# Jeopardy
+# Своя игра для посиделок
 
-A self-hosted, fully customizable Jeopardy game platform. Build your own boards, host game nights in person or online, and let players buzz in from their phones — no app install required.
+Свои вопросы, общее табло на телевизоре и кнопки игроков на телефонах. Ничего устанавливать на телефоны не нужно. Интерфейс на русском, оформление в духе DOS: серый, бирюза, синий и пиксельные рамки.
 
----
+Основа — [Surge-Tech/jeopardy](https://github.com/Surge-Tech/jeopardy), лицензия MIT. История оригинала и [LICENSE](LICENSE) сохранены; исходный репозиторий подключён как `upstream`. Оформление вдохновлено внутренней DOS-сценой `DenisSergeevitch/pole-chudes-2`; оригинальные игровые ассеты и музыка оттуда не используются.
 
-## Features
+## Как сыграть
 
-- **Board Editor** — Create unlimited Jeopardy boards with up to 6 categories and 5 clues each per round. Supports text, images, and video clues.
-- **Multi-Round Boards** — A board can hold several rounds (Jeopardy!, Double Jeopardy!, and beyond). Players, scores, and stats all carry over when the host advances to the next round — no need to start a new game.
-- **Real-time Buzzer System** — Players connect on any device via a browser. First buzz wins, ties are impossible. A configurable lockout (250/500/1000ms, or off) penalizes buzzing before the host opens it, so mashing the button no longer beats reacting to it.
-- **Daily Doubles with Wagering** — Mark any clue as a Daily Double. The host reveals it and the game automatically prompts the right player to wager on their phone (with a host override, and a manual picker for the rare case no player has answered correctly yet) — scoring then uses their wager instead of the clue's face value.
-- **Final Jeopardy** — A full wager-clue-reveal round with live wagers, a synced countdown timer, ambient music during the countdown, a dramatic per-contestant reveal, and a final scoreboard with a podium and stats.
-- **End-Game Lifecycle** — The game ends automatically once the last round is finished (if the board has no Final Jeopardy), or the host can end it manually at any point, including mid-Final-Jeopardy. A shared leaderboard — with tie handling — shows on every screen, and the host can resume or close the room from there.
-- **Projection View** — A fullscreen board view designed for a TV or shared screen.
-- **Host Control Panel** — Score tracking, manual score adjustments, game history log, per-player stats (including early buzzes), and roll-back support.
-- **Sound Effects** — Synthesized audio cues for buzz-ins, Daily Doubles, Final Jeopardy, and more, played on the board/TV so the room hears them. No audio files needed.
-- **Persistent Storage** — Boards are saved as JSON files on disk. No database required. Older single-round board files are migrated automatically.
-- **Works Everywhere** — Run it on your laptop for an in-person game night, or deploy it to the cloud for a remote game night. Players connect from anywhere with a link.
+1. Ведущий открывает главную страницу и вводит выданный ему код доступа.
+2. Можно сразу запустить «Пробную игру» или создать свой набор. Редактор поддерживает текст, фото, видео, аудио и последовательные подсказки; наборы можно импортировать и экспортировать как JSON.
+3. Нажмите «Вести игру», откройте ссылку табло на телевизоре. На табло нажмите «Включить звук»: браузер разрешает звук после нажатия.
+4. Игроки открывают ссылку комнаты, вводят имена, выбирают и прослушивают личный сигнал. Код ведущего игрокам не нужен.
+5. Ведущий начинает игру, выбирает вопрос, открывает кнопки, оценивает ответ и раскрывает подсказки по одной. Победителя нажатия выбирает сервер; на табло звучит только его персональный сигнал.
 
----
+Выбор сигнала и игрок восстанавливаются после переподключения телефона. Ответы и ещё не раскрытые подсказки сервер не отдаёт табло и игрокам. Все сигналы — короткие немелодические эффекты, фоновой музыки нет.
 
-## How It Works
+## Локальный запуск
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        One Server                           │
-│                                                             │
-│   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐    │
-│   │  Host Panel  │   │ Board (TV)   │   │Player Buzzer │    │
-│   │ /host/:room  │   │/board/:room  │   │/buzzer/:room │    │
-│   └──────────────┘   └──────────────┘   └──────────────┘    │
-│          │                  │                  │            │
-│          └──────────────────┴──────────────────┘            │
-│                        Socket.io                            │
-└─────────────────────────────────────────────────────────────┘
-```
-
-The host runs the game from the Host Panel. The board display goes on the main screen (TV/projector). Players connect to the Buzzer page from their phones — no account, no install, just a URL and a name.
-
----
-
-## Quick Start (Local)
-
-**Prerequisites:** Node.js 18+
+Требуется Node.js 22 и npm.
 
 ```bash
-# 1. Clone and install
-git clone https://github.com/Surge-Tech/jeopardy.git
-cd jeopardy
 npm run install:all
-
-# 2. Start development servers
 npm run dev
 ```
 
-- **Dashboard / Editor:** http://localhost:5173
-- **Share with players (LAN):** http://YOUR_LAN_IP:5173
+Редактор: `http://localhost:5173`, backend: `http://127.0.0.1:3001`. Для доступа с других устройств в локальной сети задайте `HOST=0.0.0.0` для backend и используйте адрес компьютера. Vite уже доступен в локальной сети. Без `HOST_PASSCODE` доступ ведущего в режиме разработки открыт.
 
-> For a full local + deployment guide, see [SETUP.md](SETUP.md). For the REST API and Socket.io event reference, see [ARCHITECTURE.md](ARCHITECTURE.md).
-
----
-
-## Deployment (Fly.io — Free Tier)
+## Сборка и постоянный запуск
 
 ```bash
-fly launch          # first time setup
-fly deploy          # deploy or redeploy
+npm run build
+HOST=127.0.0.1 PORT=3520 NODE_ENV=production DATA_DIR=/absolute/path/data npm start
 ```
 
-Players connect to your `https://your-app.fly.dev` URL from anywhere. Full instructions in [SETUP.md](SETUP.md).
+В production обязательно задайте `HOST_PASSCODE` через окружение или закрытый EnvironmentFile службы. Не храните его в Git. Готовый frontend собирается в `backend/public` и отдаётся тем же сервером. Внешний HTTPS завершается на reverse proxy; приложение по умолчанию слушает только loopback. Примеры конфигурации — в [deploy](deploy).
 
----
+Наборы и загрузки хранятся в `DATA_DIR/boards` и `DATA_DIR/media`. При первом запуске пустого каталога создаётся небольшой пробный набор с собственными картинкой и шумовым WAV-эффектом; отключение: `SEED_DEMO=false`. Сохраняйте весь `DATA_DIR` для резервной копии. Комнаты и текущий счёт живут в памяти: перезапуск backend завершает комнаты, но сохраняет наборы и медиа.
 
-## Project Structure
+Код ведущего открывает редактор и управление всеми комнатами этого личного стенда. Используйте отдельный код для этого проекта. Не передавайте код игрокам: им достаточно ссылки `/buzz/КОД_КОМНАТЫ`. Табло использует `/board/КОД_КОМНАТЫ` и не получает полномочий ведущего.
 
-```
-jeopardy/
-├── backend/
-│   ├── src/
-│   │   ├── index.ts            # Express server + static file serving
-│   │   ├── routes/
-│   │   │   ├── boards.ts       # Board CRUD API
-│   │   │   └── media.ts        # Image/video upload
-│   │   ├── socket/
-│   │   │   ├── gameManager.ts    # In-memory game sessions
-│   │   │   ├── socketHandler.ts  # Core game + buzzer + Daily Double events
-│   │   │   └── finalJeopardy.ts  # Final Jeopardy state machine + events
-│   │   └── storage/
-│   │       └── boardStorage.ts # JSON file persistence
-│   └── package.json
-├── frontend/
-│   └── src/
-│       ├── pages/
-│       │   ├── Dashboard.tsx   # Board list + create/delete
-│       │   ├── Editor.tsx      # Board editor
-│       │   ├── Host.tsx        # Host control panel
-│       │   ├── BoardView.tsx   # Projection screen
-│       │   └── Buzzer.tsx      # Player buzzer / wager (phone)
-│       ├── components/
-│       │   ├── final/          # Final Jeopardy: board screens, host panel, editor
-│       │   ├── dailydouble/    # Daily Double: host panel, player wager screen
-│       │   └── shared/         # WagerInput, Leaderboard — reused across FJ and end-game
-│       ├── store/
-│       │   └── gameStore.ts    # Zustand state (game log, etc.)
-│       └── utils/
-│           ├── sounds.ts       # Web Audio API sound effects
-│           └── rounds.ts       # Round-aware board helpers (getRound, isRoundComplete)
-├── Dockerfile
-├── docker-compose.yml
-├── fly.toml
-└── SETUP.md
+## Проверки
+
+```bash
+npm run build
+HOST_PASSCODE=your-local-code GAME_URL=http://127.0.0.1:3520 npm run test:smoke
 ```
 
----
+Socket-smoke создаёт временный набор и комнату, подключает независимых клиентов, проверяет первый сигнал, личный звук, переподключение, счёт, подсказки, отсутствие скрытых данных и загрузку медиа. После проверки закрывает комнату и удаляет временный набор.
 
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Backend | Node.js, Express, Socket.io |
-| Frontend | React, Vite, Tailwind CSS, Zustand |
-| Realtime | Socket.io (WebSockets) |
-| Storage | JSON files on disk (no database) |
-| Deployment | Docker, Fly.io |
-
----
-
-## Documentation
-
-| Doc | For |
-|---|---|
-| [SETUP.md](SETUP.md) | Running a game night — local, LAN, Fly.io, or Docker. |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Contributors — data model, REST API, and the full Socket.io event protocol. |
-
----
-
-## License
-
-MIT — free to use, modify, and distribute. See [LICENSE](LICENSE).
+[PLAN.md](PLAN.md) содержит план и состояние первой версии. [ARCHITECTURE.md](ARCHITECTURE.md) и [SETUP.md](SETUP.md) сохранены как документация исходного проекта; описания новых полей и доступов в этом README имеют приоритет.
