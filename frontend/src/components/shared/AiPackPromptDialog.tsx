@@ -47,8 +47,8 @@ export default function AiPackPromptDialog({ onClose }: { onClose: () => void })
         <h2 id="ai-prompt-title">Промпт для нейросети</h2>
         <button ref={firstButtonRef} autoFocus className="btn-ghost" onClick={onClose} aria-label="Закрыть диалог">✕</button>
       </div>
-      <p id="ai-prompt-instructions">Скопируйте промпт → передайте своей нейросети → сохраните её ответ в файл .json → выберите «Загрузить JSON».</p>
-      <p className="retro-prompt-note">Настройки в квадратных скобках можно изменить прямо здесь. Перед игрой проверьте вопросы и ответы в редакторе.</p>
+      <p id="ai-prompt-instructions">Скопируйте промпт → попросите нейросеть собрать ZIP → выберите «Загрузить пакет».</p>
+      <p className="retro-prompt-note">Настройки можно изменить здесь. Если ZIP недоступен, сохраните JSON в файл .json. Перед игрой проверьте вопросы.</p>
       <label htmlFor="ai-pack-prompt">Текст промпта</label>
       <textarea
         ref={textRef}

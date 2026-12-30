@@ -4,10 +4,10 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import express from 'express';
-import { AI_PACK_PROMPT } from '../src/shared/aiPackPrompt.js';
+import { AI_PACK_PROMPT, AI_PACK_TEXT_EXAMPLE_JSON, AI_PACK_ZIP_EXAMPLE_JSON } from '../src/shared/aiPackPrompt.js';
 import type { Board } from '../src/shared/types.js';
 
-test('the JSON example copied in the AI prompt imports and exports without losing content', async () => {
+test('both AI prompt examples are canonical; the text-only fallback imports and exports without losing content', async () => {
   const scratch = fileURLToPath(new URL('../../.context/', import.meta.url));
   await mkdir(scratch, { recursive: true });
   const dataDir = await mkdtemp(path.join(scratch, 'ai-pack-test-'));
@@ -26,9 +26,15 @@ test('the JSON example copied in the AI prompt imports and exports without losin
     const address = server.address();
     assert(address && typeof address !== 'string');
     const base = `http://127.0.0.1:${address.port}/api/boards`;
-    // Parse the actual example at the end of the user-visible prompt, rather
-    // than maintaining a second fixture that could drift from the clipboard.
-    const example = JSON.parse(AI_PACK_PROMPT.slice(AI_PACK_PROMPT.indexOf('\n{\n') + 1));
+    // Parse both actual code blocks copied in the prompt. The ZIP example's
+    // relative media paths are resolved only by the archive importer.
+    const examples = [...AI_PACK_PROMPT.matchAll(/^```json\n([\s\S]*?)\n```/gm)].map(match => JSON.parse(match[1]));
+    assert.equal(examples.length, 2);
+    assert.deepEqual(examples[0], JSON.parse(AI_PACK_ZIP_EXAMPLE_JSON));
+    assert.deepEqual(examples[1], JSON.parse(AI_PACK_TEXT_EXAMPLE_JSON));
+    assert.deepEqual(JSON.parse(JSON.stringify(normalizeBoard(examples[0]))), examples[0]);
+    assert.notEqual(validateQuestionMedia(examples[0]), null, 'relative media paths require ZIP preprocessing');
+    const example = examples[1];
     assert.equal(example.schemaVersion, 2);
     assert.equal(validateQuestionMedia(example), null);
     const canonical = JSON.parse(JSON.stringify(normalizeBoard(example)));
