@@ -70,11 +70,14 @@ export default function Buzzer() {
     });
     socket.on(SOCKET_EVENTS.PLAYER_JOINED, ({ player, state }: { player: Player; state: GameState }) => {
       setMyId(player.id);
+      myIdRef.current = player.id;
       setName(player.name);
       setBuzzSoundId(player.buzzSoundId);
       setMyPlayer(player);
       setGameState(state);
-      setPhase('waiting');
+      setPhase(state.phase === 'finished' ? 'finished'
+        : state.buzzerState === 'open' ? 'open'
+        : state.activeQuestionId ? 'armed' : 'waiting');
       if (roomCode) localStorage.setItem(rejoinKey(roomCode), player.id);
     });
     socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerId, playerName }: BuzzWinnerPayload) => {
@@ -351,7 +354,7 @@ export default function Buzzer() {
                   <div className="w-2 h-2 rounded-full" style={{ background: p.color }} />
                   <span className={`text-sm ${p.id === myId ? 'text-white font-bold' : 'text-gray-400'}`}>{p.name}</span>
                 </div>
-                <span className="font-bold text-sm" style={{ color: p.score < 0 ? '#ef4444' : '#FFD700' }}>
+                <span className="font-bold text-sm" style={{ color: p.score < 0 ? '#aa0000' : '#0000aa' }}>
                   {formatMoney(p.score)}
                 </span>
               </div>
