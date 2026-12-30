@@ -1,6 +1,7 @@
 import { randomUUID as uuidv4 } from 'crypto';
 import type { GameState, Player } from '../../types.js';
 import { LIMITS } from '../../shared/limits.js';
+import { DEFAULT_BUZZ_SOUND, isBuzzSoundId, type BuzzSoundId } from '../../shared/buzzSounds.js';
 import { sessions, lastActivityAt, resetBuzzerFields } from './state.js';
 
 // ── Session CRUD ─────────────────────────────────────────────────────────────
@@ -72,11 +73,12 @@ export function isNameTaken(session: GameState, name: string, excludePlayerId?: 
   return session.players.some(p => p.id !== excludePlayerId && p.name.trim().toLowerCase() === normalized);
 }
 
-export function addPlayer(roomCode: string, name: string, color: string): Player | null {
+export function addPlayer(roomCode: string, name: string, color: string, buzzSoundId: BuzzSoundId = DEFAULT_BUZZ_SOUND): Player | null {
   const session = sessions.get(roomCode);
   if (!session) return null;
+  if (!isBuzzSoundId(buzzSoundId)) return null;
   if (isNameTaken(session, name)) return null;
-  const player: Player = { id: uuidv4(), name, score: 0, color };
+  const player: Player = { id: uuidv4(), name, score: 0, color, buzzSoundId };
   session.players.push(player);
   return player;
 }

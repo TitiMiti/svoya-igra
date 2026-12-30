@@ -1,113 +1,117 @@
+import { DEFAULT_BUZZ_SOUND, isBuzzSoundId, type BuzzSoundId } from '@shared/buzzSounds';
+
+// Every cue is one short noise burst or continuous frequency sweep. No music,
+// note sequences, external samples, or delayed playback after audio unlock.
 let ctx: AudioContext | null = null;
+let output: GainNode | null = null;
+let unlocked = false;
 
-function getCtx(): AudioContext {
-  if (!ctx) ctx = new AudioContext();
-  if (ctx.state === 'suspended') ctx.resume();
-  return ctx;
+function readSetting(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
 }
 
-function tone(
-  freq: number,
-  duration: number,
-  type: OscillatorType = 'sine',
-  gain = 0.3,
-  delay = 0,
-  endFreq?: number,
-) {
-  const c = getCtx();
-  const osc = c.createOscillator();
-  const g = c.createGain();
-  osc.connect(g);
-  g.connect(c.destination);
-  osc.type = type;
-  const t = c.currentTime + delay;
-  osc.frequency.setValueAtTime(freq, t);
-  if (endFreq !== undefined) osc.frequency.linearRampToValueAtTime(endFreq, t + duration);
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  osc.start(t);
-  osc.stop(t + duration + 0.05);
+const storedVolume = readSetting('jeopardy:sound-volume');
+let volume = storedVolume !== null && Number.isFinite(Number(storedVolume))
+  ? Math.max(0, Math.min(1, Number(storedVolume))) : 0.6;
+let muted = readSetting('jeopardy:sound-muted') === 'true';
+
+export function getSoundSettings() { return { volume, muted }; }
+
+export function setSoundSettings(settings: { volume?: number; muted?: boolean }) {
+  if (settings.volume !== undefined && Number.isFinite(settings.volume)) volume = Math.max(0, Math.min(1, settings.volume));
+  if (settings.muted !== undefined) muted = settings.muted;
+  if (ctx && output) output.gain.setValueAtTime(muted ? 0 : volume, ctx.currentTime);
+  try {
+    localStorage.setItem('jeopardy:sound-volume', String(volume));
+    localStorage.setItem('jeopardy:sound-muted', String(muted));
+  } catch { /* Sound remains usable when browser storage is disabled. */ }
 }
 
-// Jeopardy Daily Double fanfare — ascending arpeggio with a held top note
-export function playDailyDouble() {
-  const notes = [261.63, 329.63, 392, 523.25, 659.25];
-  notes.forEach((f, i) => tone(f, i < 4 ? 0.18 : 0.6, 'sine', 0.45, i * 0.13));
-}
-
-// Short clear ding when buzzers open
-export function playBuzzerReady() {
-  tone(880, 0.25, 'sine', 0.4);
-  tone(1108, 0.25, 'sine', 0.25, 0.05);
-}
-
-// Electronic buzz on press
-export function playBuzzIn() {
-  tone(110, 0.08, 'sawtooth', 0.5);
-  tone(165, 0.08, 'sawtooth', 0.35, 0.06);
-  tone(110, 0.1,  'sawtooth', 0.3, 0.12);
-}
-
-// Three ascending chime notes — correct answer
-export function playCorrect() {
-  tone(523.25, 0.2, 'sine', 0.4, 0);
-  tone(659.25, 0.2, 'sine', 0.4, 0.12);
-  tone(783.99, 0.4, 'sine', 0.5, 0.24);
-}
-
-// Descending "wah wah" — wrong answer
-export function playWrong() {
-  tone(320, 0.28, 'sawtooth', 0.35, 0,    200);
-  tone(240, 0.35, 'sawtooth', 0.3,  0.28, 160);
-}
-
-// Subtle whoosh when a regular question opens
-export function playQuestionOpen() {
-  tone(660, 0.12, 'sine', 0.2, 0, 880);
-}
-
-// Low brass-like swell announcing Final Jeopardy
-export function playFinalJeopardy() {
-  tone(98, 1.6, 'sawtooth', 0.25, 0, 130.81);
-  tone(65.41, 1.8, 'triangle', 0.3, 0.1, 98);
-  tone(196, 1.4, 'sine', 0.15, 0.3, 261.63);
-}
-
-// A single soft tick, used for the last 5 seconds of the Final Jeopardy timer
-export function playTick() {
-  tone(1200, 0.06, 'square', 0.15);
-}
-
-// Buzzer-style stamp when time runs out
-export function playTimesUp() {
-  tone(180, 0.5, 'sawtooth', 0.4, 0, 60);
-}
-
-// Bright, quick reveal chime used per-contestant during the reveal sequence
-export function playReveal() {
-  tone(440, 0.15, 'sine', 0.3, 0);
-  tone(660, 0.2, 'sine', 0.3, 0.1);
-}
-
-// Triumphant ascending fanfare for the final scoreboard winner
-export function playWinnerFanfare() {
-  const notes = [392, 523.25, 659.25, 783.99, 1046.5];
-  notes.forEach((f, i) => tone(f, i < 4 ? 0.16 : 0.7, 'sine', 0.4, i * 0.11));
-}
-
-// Quiet, original ambient "thinking" pulse — NOT the copyrighted "Think!" melody.
-// A soft repeating low pulse to fill the silence during the countdown; call
-// stopThinkingPulse() at time-up.
-let thinkingInterval: number | null = null;
-export function playThinkingPulse() {
-  if (thinkingInterval !== null) return;
-  const beat = () => tone(220, 0.2, 'sine', 0.08, 0, 196);
-  beat();
-  thinkingInterval = window.setInterval(beat, 900);
-}
-export function stopThinkingPulse() {
-  if (thinkingInterval !== null) {
-    window.clearInterval(thinkingInterval);
-    thinkingInterval = null;
+// Call directly from a click/tap. Socket events never resume suspended audio.
+export async function unlockSounds(): Promise<boolean> {
+  try {
+    if (!ctx || ctx.state === 'closed') {
+      ctx = new AudioContext();
+      output = ctx.createGain();
+      output.gain.value = muted ? 0 : volume;
+      output.connect(ctx.destination);
+    }
+    await ctx.resume();
+    unlocked = ctx.state === 'running';
+    return unlocked;
+  } catch {
+    unlocked = false;
+    return false;
   }
 }
+
+export function soundsReady(): boolean {
+  return unlocked && ctx?.state === 'running';
+}
+
+function sweep(start: number, end: number, duration: number, type: OscillatorType, gain: number) {
+  if (!ctx || !output || !soundsReady() || muted || volume === 0) return;
+  const c = ctx;
+  const oscillator = c.createOscillator();
+  const envelope = c.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(start, c.currentTime);
+  oscillator.frequency.exponentialRampToValueAtTime(end, c.currentTime + duration);
+  envelope.gain.setValueAtTime(0, c.currentTime);
+  envelope.gain.linearRampToValueAtTime(gain, c.currentTime + 0.004);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(output);
+  oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+  oscillator.start();
+  oscillator.stop(c.currentTime + duration);
+}
+
+function noise(duration: number, frequency: number, gain: number, type: BiquadFilterType = 'bandpass') {
+  if (!ctx || !output || !soundsReady() || muted || volume === 0) return;
+  const c = ctx;
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * duration), c.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  const source = c.createBufferSource();
+  const filter = c.createBiquadFilter();
+  const envelope = c.createGain();
+  source.buffer = buffer;
+  filter.type = type;
+  filter.frequency.value = frequency;
+  filter.Q.value = 0.7;
+  envelope.gain.setValueAtTime(0, c.currentTime);
+  envelope.gain.linearRampToValueAtTime(gain, c.currentTime + 0.003);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + duration);
+  source.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(output);
+  source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect(); };
+  source.start();
+  source.stop(c.currentTime + duration);
+}
+
+export function playBuzzIn(soundId: BuzzSoundId = DEFAULT_BUZZ_SOUND) {
+  // Defensive fallback also handles older servers without a preset payload.
+  const preset = isBuzzSoundId(soundId) ? soundId : DEFAULT_BUZZ_SOUND;
+  switch (preset) {
+    case 'click': noise(0.055, 2400, 0.8, 'highpass'); break;
+    case 'zap': sweep(750, 90, 0.2, 'sawtooth', 0.35); break;
+    case 'pop': sweep(180, 45, 0.14, 'sine', 0.8); break;
+    case 'static': noise(0.2, 1100, 0.8); break;
+  }
+}
+
+export function playDailyDouble() { noise(0.25, 650, 0.5); }
+export function playBuzzerReady() { noise(0.045, 1800, 0.3); }
+export function playCorrect() { sweep(250, 950, 0.17, 'sine', 0.35); }
+export function playWrong() { sweep(180, 55, 0.24, 'sawtooth', 0.3); }
+export function playQuestionOpen() { noise(0.1, 1200, 0.2); }
+export function playFinalJeopardy() { noise(0.3, 500, 0.5); }
+export function playTick() { noise(0.025, 2800, 0.2, 'highpass'); }
+export function playTimesUp() { sweep(140, 45, 0.3, 'sawtooth', 0.4); }
+export function playReveal() { noise(0.09, 2000, 0.35); }
+export function playWinnerFanfare() { noise(0.3, 1500, 0.5); }
+// Preserve callers without adding a repeating musical/ambient background.
+export function playThinkingPulse() {}
+export function stopThinkingPulse() {}

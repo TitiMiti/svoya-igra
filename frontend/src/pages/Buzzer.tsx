@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { socket } from '../socket';
 import { useGameStore } from '../store/gameStore';
-import type { GameState } from '@shared/types';
+import type { GameState, Player } from '@shared/types';
+import { BUZZ_SOUNDS, DEFAULT_BUZZ_SOUND, type BuzzSoundId, type BuzzWinnerPayload } from '@shared/buzzSounds';
 import { SOCKET_EVENTS } from '@shared/socketEvents';
 import { LIMITS } from '@shared/limits';
 import PlayerFinal from '../components/final/PlayerFinal';
@@ -10,6 +11,7 @@ import DDPlayerWager from '../components/dailydouble/DDPlayerWager';
 import Leaderboard from '../components/shared/Leaderboard';
 import { randomPlayerColor } from '../utils/colors';
 import { formatMoney } from '../utils/format';
+import { getSoundSettings, playBuzzIn, unlockSounds } from '../utils/sounds';
 
 type BuzzerPhase = 'join' | 'lobby' | 'waiting' | 'armed' | 'open' | 'winner' | 'too-late' | 'locked-out' | 'finished' | 'closed';
 
@@ -22,6 +24,9 @@ export default function Buzzer() {
   const { gameState, setGameState, setMyPlayer } = useGameStore();
   const [phase, setPhase] = useState<BuzzerPhase>('join');
   const [name, setName] = useState('');
+  const [buzzSoundId, setBuzzSoundId] = useState<BuzzSoundId>(DEFAULT_BUZZ_SOUND);
+  const [previewStatus, setPreviewStatus] = useState('');
+  const previewUntil = useRef(0);
   const [error, setError] = useState('');
   const [winnerName, setWinnerName] = useState('');
   const [myId, setMyId] = useState('');
@@ -63,15 +68,18 @@ export default function Buzzer() {
         else setPhase('waiting');
       }
     });
-    socket.on(SOCKET_EVENTS.PLAYER_JOINED, ({ player, state }: { player: { id: string; name: string }; state: GameState }) => {
+    socket.on(SOCKET_EVENTS.PLAYER_JOINED, ({ player, state }: { player: Player; state: GameState }) => {
       setMyId(player.id);
-      setMyPlayer(player as any);
+      setName(player.name);
+      setBuzzSoundId(player.buzzSoundId);
+      setMyPlayer(player);
       setGameState(state);
       setPhase('waiting');
       if (roomCode) localStorage.setItem(rejoinKey(roomCode), player.id);
     });
-    socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerId, playerName }: { playerId: string; playerName: string }) => {
+    socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerId, playerName }: BuzzWinnerPayload) => {
       if (playerId === myIdRef.current) {
+        try { navigator.vibrate?.(60); } catch { /* Optional on supported phones. */ }
         setWinnerName(playerName);
         setPhase('winner');
       } else {
@@ -102,9 +110,25 @@ export default function Buzzer() {
   }, [roomCode]);
 
   function joinGame() {
-    if (!name.trim()) { setError('Enter your name'); return; }
+    if (!name.trim()) { setError('Введите имя'); return; }
     setError('');
-    socket.emit(SOCKET_EVENTS.PLAYER_JOIN, { roomCode, name: name.trim(), color: randomPlayerColor() });
+    socket.emit(SOCKET_EVENTS.PLAYER_JOIN, { roomCode, name: name.trim(), color: randomPlayerColor(), buzzSoundId });
+  }
+
+  async function previewSound() {
+    if (Date.now() < previewUntil.current) return;
+    previewUntil.current = Date.now() + 300;
+    if (!await unlockSounds()) {
+      setPreviewStatus('Звук недоступен. Попробуйте ещё раз.');
+      return;
+    }
+    const settings = getSoundSettings();
+    if (settings.muted || settings.volume === 0) {
+      setPreviewStatus('Звук отключён в настройках этого браузера.');
+      return;
+    }
+    playBuzzIn(buzzSoundId);
+    setPreviewStatus(`Сигнал: ${BUZZ_SOUNDS.find(sound => sound.id === buzzSoundId)?.label}`);
   }
 
   function buzz() {
@@ -126,14 +150,14 @@ export default function Buzzer() {
 
   function saveEditName() {
     const trimmed = editNameValue.trim();
-    if (!trimmed) { setEditNameError('Name cannot be empty'); return; }
+    if (!trimmed) { setEditNameError('Введите имя'); return; }
     socket.emit(SOCKET_EVENTS.PLAYER_RENAME, { newName: trimmed }, (res: { ok: boolean; error?: string }) => {
       if (res.ok) {
         setName(trimmed);
         setEditingName(false);
         setEditNameError('');
       } else {
-        setEditNameError(res.error ?? 'Could not rename');
+        setEditNameError(res.error ?? 'Не удалось изменить имя');
       }
     });
   }
@@ -143,30 +167,42 @@ export default function Buzzer() {
     && gameState.dailyDouble.stage === 'wagering' && gameState.dailyDouble.hasDevice);
 
   return (
-    <div className="min-h-screen bg-jeopardy-dark flex flex-col items-center justify-center p-4 select-none">
+    <div className="retro-buzzer min-h-screen bg-jeopardy-dark flex flex-col items-center justify-center p-4 select-none">
 
       {/* Room code display */}
       <div className="text-gray-500 text-sm mb-6 text-center">
-        Room: <span className="text-jeopardy-gold font-bold tracking-widest">{roomCode}</span>
+        Комната: <span className="text-jeopardy-gold font-bold tracking-widest">{roomCode}</span>
       </div>
 
       {/* JOIN phase */}
       {phase === 'join' && (
         <div className="w-full max-w-sm">
           <h1 className="text-4xl font-black text-jeopardy-gold text-center mb-8" style={{ textShadow: '2px 2px 0 #000' }}>
-            JEOPARDY!
+            СВОЯ ИГРА
           </h1>
           <input
             autoFocus
             className="input-field text-xl py-4 text-center mb-4"
-            placeholder="Your name"
+            placeholder="Ваше имя"
+            aria-label="Ваше имя"
+            maxLength={LIMITS.PLAYER_NAME_MAX}
             value={name}
             onChange={e => setName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && joinGame()}
           />
+          <label htmlFor="buzz-sound" className="block text-sm text-gray-300 mb-2">Ваш звуковой сигнал</label>
+          <div className="flex gap-2 mb-2">
+            <select id="buzz-sound" className="input-field flex-1 min-w-0" value={buzzSoundId}
+              onChange={event => { setBuzzSoundId(event.target.value as BuzzSoundId); setPreviewStatus(''); }}>
+              {BUZZ_SOUNDS.map(sound => <option key={sound.id} value={sound.id}>{sound.label}</option>)}
+            </select>
+            <button type="button" className="btn-ghost" onClick={previewSound}>Прослушать</button>
+          </div>
+          <p className="text-gray-400 text-xs mb-3">При победе сигнал прозвучит на общем экране.</p>
+          <p className="text-gray-300 text-xs mb-3" role="status">{previewStatus}</p>
           {error && <p className="text-red-400 text-center mb-3">{error}</p>}
           <button className="btn-primary w-full text-xl py-4" onClick={joinGame}>
-            Join Game
+            Войти в игру
           </button>
         </div>
       )}
@@ -174,8 +210,8 @@ export default function Buzzer() {
       {/* Room closed by the host */}
       {phase === 'closed' && (
         <div className="text-center">
-          <h2 className="text-3xl font-black text-jeopardy-gold mb-2">Room Closed</h2>
-          <p className="text-gray-400">The host ended this game session.</p>
+          <h2 className="text-3xl font-black text-jeopardy-gold mb-2">Комната закрыта</h2>
+          <p className="text-gray-400">Ведущий завершил игру.</p>
         </div>
       )}
 
@@ -209,8 +245,8 @@ export default function Buzzer() {
               />
               {editNameError && <p className="text-red-400 text-xs text-center">{editNameError}</p>}
               <div className="flex gap-2 justify-center">
-                <button className="btn-primary text-xs py-1 px-3" onClick={saveEditName}>Save</button>
-                <button className="btn-ghost text-xs py-1 px-3" onClick={cancelEditName}>Cancel</button>
+                <button className="btn-primary text-xs py-1 px-3" onClick={saveEditName}>Сохранить</button>
+                <button className="btn-ghost text-xs py-1 px-3" onClick={cancelEditName}>Отмена</button>
               </div>
             </div>
           ) : (
@@ -218,7 +254,7 @@ export default function Buzzer() {
               className="text-xs text-gray-500 hover:text-gray-300 underline underline-offset-2 mx-auto block"
               onClick={startEditName}
             >
-              ✎ Edit name
+              ✎ Изменить имя
             </button>
           )}
         </div>
@@ -231,8 +267,8 @@ export default function Buzzer() {
           <p className="text-jeopardy-gold font-black text-2xl mb-8">
             {formatMoney(myScore)}
           </p>
-          <div className="w-48 h-48 rounded-full bg-gray-800 border-8 border-gray-600 flex items-center justify-center mx-auto">
-            <span className="text-gray-500 text-xl font-bold text-center px-4">Waiting...</span>
+          <div className="retro-buzzer-pad w-48 h-48 rounded-full bg-gray-800 border-8 border-gray-600 flex items-center justify-center mx-auto">
+            <span className="text-gray-500 text-xl font-bold text-center px-4">Ожидание…</span>
           </div>
         </div>
       )}
@@ -245,22 +281,22 @@ export default function Buzzer() {
             {formatMoney(myScore)}
           </p>
           <button
-            className="w-48 h-48 rounded-full bg-gray-800 border-8 border-gray-600 flex items-center justify-center mx-auto cursor-pointer"
+            className="retro-buzzer-pad w-48 h-48 rounded-full bg-gray-800 border-8 border-gray-600 flex items-center justify-center mx-auto cursor-pointer"
             style={{ fontSize: '1.25rem', fontWeight: 900, color: '#6b7280', touchAction: 'manipulation' }}
             onClick={buzz}
             onTouchStart={e => { e.preventDefault(); buzz(); }}
           >
-            Wait...
+            Ждите…
           </button>
-          <p className="text-gray-500 font-bold mt-6">Get ready</p>
+          <p className="text-gray-500 font-bold mt-6">Приготовьтесь</p>
         </div>
       )}
 
       {/* LOCKED-OUT phase — pressed too early */}
       {!gameState?.finalJeopardy && phase === 'locked-out' && (
         <div className="text-center flip-in">
-          <div className="w-48 h-48 rounded-full bg-red-900 border-8 border-red-500 flex items-center justify-center mx-auto animate-pulse">
-            <span className="text-red-300 text-2xl font-black">Too early!</span>
+          <div className="retro-buzzer-pad w-48 h-48 rounded-full bg-red-900 border-8 border-red-500 flex items-center justify-center mx-auto animate-pulse">
+            <span className="text-red-300 text-2xl font-black">Рано!</span>
           </div>
         </div>
       )}
@@ -273,14 +309,14 @@ export default function Buzzer() {
             {formatMoney(myScore)}
           </p>
           <button
-            className="w-56 h-56 rounded-full border-8 border-jeopardy-gold bg-jeopardy-blue flex items-center justify-center mx-auto buzzer-active cursor-pointer"
+            className="retro-buzzer-pad w-56 h-56 rounded-full border-8 border-jeopardy-gold bg-jeopardy-blue flex items-center justify-center mx-auto buzzer-active cursor-pointer"
             style={{ fontSize: '1.5rem', fontWeight: 900, color: '#FFD700', touchAction: 'manipulation' }}
             onClick={buzz}
             onTouchStart={e => { e.preventDefault(); buzz(); }}
           >
-            BUZZ!
+            ОТВЕТИТЬ!
           </button>
-          <p className="text-green-400 font-bold mt-6 animate-pulse">Buzzers are open!</p>
+          <p className="text-green-400 font-bold mt-6 animate-pulse">Можно нажимать!</p>
         </div>
       )}
 
@@ -289,7 +325,7 @@ export default function Buzzer() {
         <div className="text-center flip-in">
           <div className="text-6xl mb-4">⚡</div>
           <h2 className="text-4xl font-black text-jeopardy-gold mb-2" style={{ textShadow: '2px 2px 0 #000' }}>
-            YOU BUZZED IN!
+            ВЫ ПЕРВЫЙ!
           </h2>
           <p className="text-white text-xl">{name}</p>
         </div>
@@ -299,15 +335,15 @@ export default function Buzzer() {
       {!gameState?.finalJeopardy && phase === 'too-late' && (
         <div className="text-center flip-in">
           <div className="text-6xl mb-4">❌</div>
-          <h2 className="text-3xl font-black text-red-400 mb-2">Too slow!</h2>
-          <p className="text-gray-400">{winnerName} buzzed in first</p>
+          <h2 className="text-3xl font-black text-red-400 mb-2">Вас опередили!</h2>
+          <p className="text-gray-400">Первым нажал {winnerName}</p>
         </div>
       )}
 
       {/* Players list (compact) */}
       {!gameState?.finalJeopardy && gameState && gameState.players.length > 0 && phase !== 'join' && phase !== 'finished' && phase !== 'closed' && (
         <div className="mt-12 w-full max-w-sm">
-          <h3 className="text-gray-500 text-xs uppercase tracking-widest mb-2 text-center">Scoreboard</h3>
+          <h3 className="text-gray-500 text-xs uppercase tracking-widest mb-2 text-center">Счёт</h3>
           <div className="space-y-1">
             {[...gameState.players].sort((a, b) => b.score - a.score).map(p => (
               <div key={p.id} className="flex justify-between items-center px-3 py-1 rounded bg-gray-900">

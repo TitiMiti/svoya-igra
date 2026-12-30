@@ -6,6 +6,7 @@
 // config (rootDir: "src", outDir: "dist") requires no changes. Do not import
 // anything backend-specific from here — it must stay safely importable from
 // the frontend too.
+import type { BuzzSoundId } from './buzzSounds.js';
 
 export interface Question {
   id: string;
@@ -59,6 +60,7 @@ export interface Player {
   name: string;
   score: number;
   color: string;
+  buzzSoundId: BuzzSoundId;
   stats?: PlayerStats;
 }
 

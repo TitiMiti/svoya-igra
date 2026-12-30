@@ -10,10 +10,16 @@ import Leaderboard from '../components/shared/Leaderboard';
 import { getRound, isRoundComplete } from '../utils/rounds';
 import { getYouTubeEmbedUrl } from '../utils/media';
 import { formatMoney } from '../utils/format';
+import type { BuzzWinnerPayload } from '@shared/buzzSounds';
+import BoardSoundControls from '../components/shared/BoardSoundControls';
 
 const API = '/api';
 
 export default function BoardView() {
+  return <><BoardSoundControls /><BoardContent /></>;
+}
+
+function BoardContent() {
   const { roomCode } = useParams<{ roomCode: string }>();
   const { gameState, setGameState } = useGameStore();
   const [board, setBoard] = useState<Board | null>(null);
@@ -47,9 +53,9 @@ export default function BoardView() {
       }
       prevBuzzerState.current = state.buzzerState;
     });
-    socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerName }: { playerName: string }) => {
+    socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerName, buzzSoundId }: BuzzWinnerPayload) => {
       setBuzzWinner({ playerName });
-      playBuzzIn();
+      playBuzzIn(buzzSoundId);
       setTimeout(() => setBuzzWinner(null), 1500);
     });
     socket.on(SOCKET_EVENTS.SCORE_RESULT, ({ correct }: { correct: boolean }) => {

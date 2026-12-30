@@ -5,6 +5,7 @@ import { registerFinalHandlers, cleanup as cleanupFinal } from './finalJeopardy.
 import { onHost } from './hostAuth.js';
 import { SOCKET_EVENTS } from '../shared/socketEvents.js';
 import { LIMITS } from '../shared/limits.js';
+import { DEFAULT_BUZZ_SOUND, isBuzzSoundId } from '../shared/buzzSounds.js';
 
 // Track which socket owns which player in which room
 const socketPlayers = new Map<string, { roomCode: string; playerId: string; playerName: string }>();
@@ -138,11 +139,12 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── PLAYER: join a game room ─────────────────────────────────────────
-    socket.on(SOCKET_EVENTS.PLAYER_JOIN, ({ roomCode, name, color }: { roomCode: string; name: string; color: string }) => {
+    socket.on(SOCKET_EVENTS.PLAYER_JOIN, ({ roomCode, name, color, buzzSoundId = DEFAULT_BUZZ_SOUND }: { roomCode: string; name: string; color: string; buzzSoundId?: unknown }) => {
       const session = gm.getSession(roomCode);
       if (!session) return socket.emit('error', { message: 'Room not found' });
+      if (!isBuzzSoundId(buzzSoundId)) return socket.emit('error', { message: 'Неизвестный звуковой сигнал' });
       if (gm.isNameTaken(session, name)) return socket.emit('error', { message: 'That name is already taken in this game' });
-      const player = gm.addPlayer(roomCode, name, color);
+      const player = gm.addPlayer(roomCode, name, color, buzzSoundId);
       if (!player) return socket.emit('error', { message: 'Could not join room' });
       socketPlayers.set(socket.id, { roomCode, playerId: player.id, playerName: name });
       socket.join(roomCode);
@@ -187,6 +189,7 @@ export function registerSocketHandlers(io: Server) {
         io.to(info.roomCode).emit(SOCKET_EVENTS.BUZZ_WINNER, {
           playerId: info.playerId,
           playerName: info.playerName,
+          buzzSoundId: session?.players.find(p => p.id === info.playerId)?.buzzSoundId ?? DEFAULT_BUZZ_SOUND,
           timestamp: Date.now(),
         });
         io.to(info.roomCode).emit(SOCKET_EVENTS.GAME_STATE, session);
@@ -426,6 +429,7 @@ export function registerSocketHandlers(io: Server) {
         io.to(roomCode).emit(SOCKET_EVENTS.BUZZ_WINNER, {
           playerId: next.playerId,
           playerName: next.playerName,
+          buzzSoundId: updated?.players.find(p => p.id === next.playerId)?.buzzSoundId ?? DEFAULT_BUZZ_SOUND,
           timestamp: Date.now(),
         });
         io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, updated);
