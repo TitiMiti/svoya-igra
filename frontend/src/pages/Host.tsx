@@ -15,6 +15,7 @@ import ActiveQuestionPanel from '../components/host/ActiveQuestionPanel';
 import PlayersTab from '../components/host/PlayersTab';
 import LogTab from '../components/host/LogTab';
 import StatsTab from '../components/host/StatsTab';
+import { getStoredPasscode } from '../lib/hostAuth';
 
 const API = '/api';
 
@@ -59,7 +60,7 @@ export default function Host() {
       addLog({ type: 'buzz', msg: `Queue advance → ${playerName}`, player: playerName });
     });
 
-    socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId });
+    socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId, passcode: getStoredPasscode() });
 
     return () => {
       socket.off('game:state');
@@ -74,7 +75,7 @@ export default function Host() {
   // laptop sleep, backend restart) so host-only socket events keep working.
   useEffect(() => {
     function rejoinAsHost() {
-      if (roomCode) socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode });
+      if (roomCode) socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode, passcode: getStoredPasscode() });
     }
     socket.on('connect', rejoinAsHost);
     return () => { socket.off('connect', rejoinAsHost); };

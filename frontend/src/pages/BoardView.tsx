@@ -28,14 +28,14 @@ export default function BoardView() {
   // browser sleep, backend restart) so this board keeps receiving host-only state.
   useEffect(() => {
     if (!roomCode) return;
-    function rejoin() { socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode }); }
+    function rejoin() { socket.emit(SOCKET_EVENTS.BOARD_JOIN, { roomCode }); }
     socket.on('connect', rejoin);
     return () => { socket.off('connect', rejoin); };
   }, [roomCode]);
 
   useEffect(() => {
     if (!roomCode) return;
-    socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode });
+    socket.emit(SOCKET_EVENTS.BOARD_JOIN, { roomCode });
     socket.on(SOCKET_EVENTS.GAME_STATE, (state: GameState) => {
       setGameState(state);
       if (!board && state.boardId) {

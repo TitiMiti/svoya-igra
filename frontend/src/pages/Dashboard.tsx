@@ -56,7 +56,7 @@ export default function Dashboard() {
   }
 
   async function handleExport(id: string, name: string) {
-    const res = await fetch(`${API}/boards/${id}`);
+    const res = await hostFetch(`${API}/boards/${id}?host=1`);
     const board = await res.json();
     const blob = new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
