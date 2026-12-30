@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { socket } from '../socket';
 import { useGameStore } from '../store/gameStore';
@@ -22,6 +22,14 @@ import GeoHostPanel from '../components/geo/GeoHostPanel';
 
 const API = '/api';
 
+function savedRoomKey(boardId: string) { return `jeopardy:host-room:${boardId}`; }
+function rememberHostRoom(boardId: string, roomCode: string | null) {
+  try {
+    if (roomCode) sessionStorage.setItem(savedRoomKey(boardId), roomCode);
+    else sessionStorage.removeItem(savedRoomKey(boardId));
+  } catch { /* The active game still works when browser storage is disabled. */ }
+}
+
 export default function Host() {
   const { boardId } = useParams<{ boardId: string }>();
   const navigate = useNavigate();
@@ -39,6 +47,8 @@ export default function Host() {
   const [actionError, setActionError] = useState('');
   const [linkOrigin, setLinkOrigin] = useState<string | null>(null);
   const [linkError, setLinkError] = useState('');
+  const [hostReady, setHostReady] = useState(false);
+  const hostRoom = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +63,26 @@ export default function Host() {
   }, []);
 
   useEffect(() => {
-    function onError({ message }: { message: string }) { setActionError(message); }
+    let active = true;
+    let restoring = false;
+    let fallbackUsed = false;
+    setHostReady(false);
+    setActionError('');
+    hostRoom.current = null;
+    function createRoom() {
+      restoring = false;
+      hostRoom.current = null;
+      socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId, passcode: getStoredPasscode() });
+    }
+    function onError({ message }: { message: string }) {
+      if (restoring && !fallbackUsed && message === 'Room not found') {
+        fallbackUsed = true;
+        if (boardId) rememberHostRoom(boardId, null);
+        createRoom();
+        return;
+      }
+      setActionError(message);
+    }
     socket.on('error', onError);
     hostFetch(`${API}/boards/${boardId}?host=1`)
       .then(response => {
@@ -64,8 +93,14 @@ export default function Host() {
       .catch(error => setLoadError(error instanceof Error ? error.message : 'Не удалось открыть доску.'));
 
     socket.on(SOCKET_EVENTS.GAME_STATE, (state: GameState) => {
+      if (state.boardId !== boardId || state.roomCode !== hostRoom.current) return;
+      restoring = false;
       setGameState(state);
       setRoomCode(state.roomCode);
+      setBuzzWinner(state.buzzedPlayerName);
+      setBuzzWinnerId(state.buzzedPlayerId);
+      setHostReady(true);
+      if (boardId) rememberHostRoom(boardId, state.roomCode);
     });
     socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerName, playerId }: { playerName: string; playerId: string }) => {
       setBuzzWinner(playerName);
@@ -73,8 +108,12 @@ export default function Host() {
       addLog({ type: 'buzz', msg: `${playerName} нажал кнопку`, player: playerName });
     });
     socket.on(SOCKET_EVENTS.HOST_CREATED, ({ roomCode: rc, state }: { roomCode: string; state: GameState }) => {
+      if (state.boardId !== boardId) return;
+      hostRoom.current = rc;
       setRoomCode(rc);
       setGameState(state);
+      setHostReady(true);
+      if (boardId) rememberHostRoom(boardId, rc);
       clearLog();
       addLog({ type: 'open', msg: 'Игровая комната создана' });
     });
@@ -87,15 +126,37 @@ export default function Host() {
       addLog({ type: 'buzz', msg: `Следующий отвечает → ${playerName}`, player: playerName });
     });
 
-    socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId, passcode: getStoredPasscode() });
+    function ended() {
+      if (boardId) rememberHostRoom(boardId, null);
+      hostRoom.current = null;
+      setHostReady(false);
+      setActionError('Комната закрыта. Вернитесь к списку игр, чтобы создать новую.');
+    }
+    socket.on(SOCKET_EVENTS.GAME_ENDED, ended);
+
+    let savedRoom: string | null = null;
+    try { if (boardId) savedRoom = sessionStorage.getItem(savedRoomKey(boardId)); } catch { /* Start normally without persistence. */ }
+    if (savedRoom) {
+      restoring = true;
+      hostRoom.current = savedRoom;
+    }
+    // StrictMode can set up/clean up this effect twice during development.
+    // Defer the initial emit so its abandoned setup cannot create an orphan room.
+    queueMicrotask(() => {
+      if (!active) return;
+      if (savedRoom) socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode: savedRoom, passcode: getStoredPasscode() });
+      else createRoom();
+    });
 
     return () => {
+      active = false;
       socket.off('error', onError);
       socket.off('game:state');
       socket.off('buzz:winner');
       socket.off('host:created');
       socket.off('fj:host-log');
       socket.off('buzz:next-in-queue');
+      socket.off(SOCKET_EVENTS.GAME_ENDED, ended);
     };
   }, [boardId]);
 
@@ -103,11 +164,11 @@ export default function Host() {
   // laptop sleep, backend restart) so host-only socket events keep working.
   useEffect(() => {
     function rejoinAsHost() {
-      if (roomCode) socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode, passcode: getStoredPasscode() });
+      if (hostRoom.current) socket.emit(SOCKET_EVENTS.HOST_JOIN, { roomCode: hostRoom.current, passcode: getStoredPasscode() });
     }
     socket.on('connect', rejoinAsHost);
     return () => { socket.off('connect', rejoinAsHost); };
-  }, [roomCode]);
+  }, []);
 
   useEffect(() => {
     if (!gameState || !board) return;
@@ -117,8 +178,11 @@ export default function Host() {
     setActiveQ(q ?? null);
   }, [gameState?.activeQuestionId, board, gameState?.currentRoundIndex]);
 
-  if (!board || !gameState || !roomCode) {
-    return <div className="flex items-center justify-center h-screen text-gray-400">{loadError || actionError || 'Создаём игровую комнату…'}</div>;
+  if (!board || !gameState || !roomCode || !hostReady) {
+    return <div className="flex flex-col gap-4 items-center justify-center h-screen p-4 text-gray-400">
+      <p>{loadError || actionError || 'Восстанавливаем игровую комнату…'}</p>
+      {(loadError || actionError) && <button className="btn-ghost" onClick={() => navigate('/')}>К списку игр</button>}
+    </div>;
   }
 
   const answered = new Set(gameState.answeredQuestions);
@@ -154,7 +218,7 @@ export default function Host() {
     setBuzzWinnerId(null);
     const label = activeQ ? `${activeQ.value} — ${getCatName(activeQ)}` : 'вопрос';
     socket.emit(SOCKET_EVENTS.HOST_CLOSE_QUESTION, { roomCode });
-    addLog({ type: 'close', msg: `Закрыт ${label} (без очков)` });
+    addLog({ type: 'close', msg: `Закрыт ${label}${gameState?.geo ? ' (результат карты сохранён)' : ' (без очков)'}` });
   }
 
   function enableBuzzer() {
@@ -267,6 +331,7 @@ export default function Host() {
   function closeRoom() {
     if (!confirm('Закрыть комнату и отключить всех игроков?')) return;
     socket.emit(SOCKET_EVENTS.HOST_END, { roomCode });
+    if (boardId) rememberHostRoom(boardId, null);
     navigate('/');
   }
   const links = linkOrigin ? roomLinks(linkOrigin, roomCode) : null;
