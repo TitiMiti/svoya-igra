@@ -44,13 +44,13 @@ export default function Host() {
     socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerName, playerId }: { playerName: string; playerId: string }) => {
       setBuzzWinner(playerName);
       setBuzzWinnerId(playerId);
-      addLog({ type: 'buzz', msg: `${playerName} buzzed in`, player: playerName });
+      addLog({ type: 'buzz', msg: `${playerName} нажал кнопку`, player: playerName });
     });
     socket.on(SOCKET_EVENTS.HOST_CREATED, ({ roomCode: rc, state }: { roomCode: string; state: GameState }) => {
       setRoomCode(rc);
       setGameState(state);
       clearLog();
-      addLog({ type: 'open', msg: 'Game session started' });
+      addLog({ type: 'open', msg: 'Игровая комната создана' });
     });
     socket.on(SOCKET_EVENTS.FJ_HOST_LOG, ({ msg }: { msg: string }) => {
       addLog({ type: 'fj', msg });
@@ -58,7 +58,7 @@ export default function Host() {
     socket.on(SOCKET_EVENTS.BUZZ_NEXT_IN_QUEUE, ({ playerName, playerId }: { playerName: string; playerId: string }) => {
       setBuzzWinner(playerName);
       setBuzzWinnerId(playerId);
-      addLog({ type: 'buzz', msg: `Queue advance → ${playerName}`, player: playerName });
+      addLog({ type: 'buzz', msg: `Следующий отвечает → ${playerName}`, player: playerName });
     });
 
     socket.emit(SOCKET_EVENTS.HOST_CREATE, { boardId, passcode: getStoredPasscode() });
@@ -109,23 +109,23 @@ export default function Host() {
     const boardHighValue = Math.max(...round.pointValues);
     socket.emit(SOCKET_EVENTS.HOST_OPEN_QUESTION, { roomCode, questionId: q.id, isDailyDouble: !!q.isDailyDouble, boardHighValue });
     if (q.isDailyDouble) {
-      addLog({ type: 'dd', msg: `Daily Double opened — $${q.value} (${getCatName(q)})` });
+      addLog({ type: 'dd', msg: `Вопрос со ставкой — ${q.value} (${getCatName(q)})` });
     } else {
-      addLog({ type: 'open', msg: `Opened $${q.value} — ${getCatName(q)}` });
+      addLog({ type: 'open', msg: `Открыт вопрос ${q.value} — ${getCatName(q)}` });
     }
   }
 
   function revealDD() {
     socket.emit(SOCKET_EVENTS.HOST_REVEAL_DD, { roomCode });
-    addLog({ type: 'dd', msg: 'Daily Double clue revealed' });
+    addLog({ type: 'dd', msg: 'Вопрос со ставкой показан' });
   }
 
   function closeQuestion() {
     setBuzzWinner(null);
     setBuzzWinnerId(null);
-    const label = activeQ ? `$${activeQ.value} — ${getCatName(activeQ)}` : 'question';
+    const label = activeQ ? `${activeQ.value} — ${getCatName(activeQ)}` : 'вопрос';
     socket.emit(SOCKET_EVENTS.HOST_CLOSE_QUESTION, { roomCode });
-    addLog({ type: 'close', msg: `Closed ${label} (no score)` });
+    addLog({ type: 'close', msg: `Закрыт ${label} (без очков)` });
   }
 
   function enableBuzzer() {
@@ -155,9 +155,9 @@ export default function Host() {
     const player = gameState!.players.find(p => p.id === playerId);
     socket.emit(SOCKET_EVENTS.HOST_SCORE, { roomCode, playerId, delta, outcome: correct ? 'correct' : 'wrong', isDailyDouble: isDD });
     if (correct) {
-      addLog({ type: 'correct', msg: `${player?.name} answered correctly (+$${value})`, player: player?.name });
+      addLog({ type: 'correct', msg: `${player?.name}: верно (+${value})`, player: player?.name });
     } else {
-      addLog({ type: 'wrong', msg: `${player?.name} answered wrong (-$${value})`, player: player?.name });
+      addLog({ type: 'wrong', msg: `${player?.name}: неверно (-${value})`, player: player?.name });
     }
     // close without double-logging
     setBuzzWinner(null);
@@ -169,7 +169,7 @@ export default function Host() {
     const value = activeQ?.value ?? 0;
     const player = gameState!.players.find(p => p.id === playerId);
     socket.emit(SOCKET_EVENTS.HOST_WRONG_REOPEN, { roomCode, playerId, delta: -value });
-    addLog({ type: 'wrong', msg: `${player?.name ?? 'Player'} answered wrong (-$${value})`, player: player?.name });
+    addLog({ type: 'wrong', msg: `${player?.name ?? 'Игрок'}: неверно (-${value})`, player: player?.name });
     setBuzzWinner(null);
     setBuzzWinnerId(null);
   }
@@ -177,7 +177,7 @@ export default function Host() {
   function adjustScore(playerId: string, delta: number) {
     const player = gameState!.players.find(p => p.id === playerId);
     socket.emit(SOCKET_EVENTS.HOST_SCORE, { roomCode, playerId, delta });
-    addLog({ type: 'score', msg: `${player?.name} score adjusted ${delta > 0 ? '+' : ''}${delta}`, player: player?.name });
+    addLog({ type: 'score', msg: `${player?.name}: счёт изменён ${delta > 0 ? '+' : ''}${delta}`, player: player?.name });
   }
 
   function addPlayer() {
@@ -204,13 +204,13 @@ export default function Host() {
 
   function saveRenamePlayer(playerId: string) {
     const trimmed = renameValue.trim();
-    if (!trimmed) { setRenameError('Name cannot be empty'); return; }
+    if (!trimmed) { setRenameError('Введите имя'); return; }
     socket.emit(SOCKET_EVENTS.HOST_RENAME_PLAYER, { roomCode, playerId, newName: trimmed }, (res: { ok: boolean; error?: string }) => {
       if (res.ok) {
         setRenamingPlayerId(null);
         setRenameError('');
       } else {
-        setRenameError(res.error ?? 'Could not rename');
+        setRenameError(res.error ?? 'Не удалось изменить имя');
       }
     });
   }
@@ -218,7 +218,7 @@ export default function Host() {
   function startFinalJeopardy() {
     const totalQuestions = board!.rounds.reduce((n, r) => n + r.categories.reduce((n2, c) => n2 + c.questions.length, 0), 0);
     const remaining = totalQuestions - gameState!.answeredQuestions.length;
-    if (remaining > 0 && !confirm(`${remaining} clue(s) haven't been played yet. Start Final Jeopardy anyway?`)) return;
+    if (remaining > 0 && !confirm(`Осталось вопросов: ${remaining}. Всё равно начать финал?`)) return;
     socket.emit(SOCKET_EVENTS.HOST_FJ_START, { roomCode });
   }
 

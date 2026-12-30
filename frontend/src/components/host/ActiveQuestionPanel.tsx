@@ -40,36 +40,36 @@ export default function ActiveQuestionPanel({
 
   return (
     <div className="space-y-3">
-      <div className="text-jeopardy-gold font-black text-xl">${activeQ.value}</div>
+      <div className="text-jeopardy-gold font-black text-xl">{activeQ.value} очков</div>
 
       <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed">{activeQ.clue}</div>
 
       {/* Answer always visible to host */}
       <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
-        <div className="text-[10px] text-gray-500 uppercase mb-1">Answer</div>
+        <div className="text-xs text-gray-500 uppercase mb-1">Ответ</div>
         {activeQ.response}
       </div>
 
       {/* Show on board button — only relevant until revealed */}
       {!responseVisible && (
-        <button className="btn-ghost text-sm w-full" onClick={onShowAnswer}>Show Answer on Board</button>
+        <button className="btn-ghost text-sm w-full" onClick={onShowAnswer}>Показать ответ на табло</button>
       )}
 
       {/* Buzzer controls */}
       <div className="space-y-2">
         {buzzerState === 'idle' && (
           <button className="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded transition-colors" onClick={onEnableBuzzer}>
-            🔔 Open Buzzers
+            Открыть кнопки
           </button>
         )}
         {buzzerState === 'open' && (
           <button className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 rounded transition-colors" onClick={onLockBuzzer}>
-            🔒 Lock Buzzers
+            Закрыть кнопки
           </button>
         )}
         {buzzerState === 'locked' && buzzWinner && (
           <div className="bg-jeopardy-blue border-2 border-jeopardy-gold rounded p-3 text-center">
-            <div className="text-gray-300 text-sm">Buzzed In:</div>
+            <div className="text-white text-sm">Отвечает:</div>
             <div className="text-jeopardy-gold font-black text-lg">{buzzWinner}</div>
             <div className="flex gap-2 mt-2">
               <button
@@ -77,27 +77,27 @@ export default function ActiveQuestionPanel({
                 onClick={() => {
                   if (buzzWinnerId) onAward(buzzWinnerId, true);
                 }}
-              >✓ Correct</button>
+              >✓ Верно</button>
               <button
                 className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-1 rounded text-sm"
                 onClick={() => {
                   if (buzzWinnerId) onMarkWrong(buzzWinnerId);
                 }}
-              >✗ Wrong</button>
+              >✗ Неверно</button>
               <button className="bg-gray-600 hover:bg-gray-500 text-white font-bold py-1 px-2 rounded text-sm" onClick={onResetBuzzer}>↺</button>
             </div>
           </div>
         )}
         {buzzerState === 'locked' && !buzzWinner && (
           <button className="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded transition-colors" onClick={onResetBuzzer}>
-            🔔 Re-open Buzzers
+            Снова открыть кнопки
           </button>
         )}
       </div>
 
       {lockedOut.length > 0 && (
         <div className="mt-2">
-          <div className="text-[10px] text-gray-500 uppercase mb-1">Ineligible this question</div>
+          <div className="text-xs text-gray-500 uppercase mb-1">Уже отвечали на этот вопрос</div>
           <div className="flex flex-wrap gap-1">
             {lockedOut.map(p => (
               <span key={p.id} className="text-xs bg-red-900 text-red-300 px-2 py-0.5 rounded-full">
@@ -110,7 +110,7 @@ export default function ActiveQuestionPanel({
 
       {buzzQueue && buzzQueue.length > 0 && (
         <div className="mt-2">
-          <div className="text-[10px] text-gray-500 uppercase mb-1">Buzz Queue</div>
+          <div className="text-xs text-gray-500 uppercase mb-1">Порядок нажатий</div>
           <div className="space-y-1">
             {buzzQueue.map((entry, i) => (
               <div
@@ -125,14 +125,14 @@ export default function ActiveQuestionPanel({
               >
                 <span className="text-gray-500 w-4">{i + 1}.</span>
                 <span className="flex-1">{entry.playerName}</span>
-                <span className="text-gray-500 tabular-nums">{entry.reactionMs}ms</span>
+                <span className="text-gray-500 tabular-nums">{entry.reactionMs} мс</span>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <button className="btn-danger text-sm w-full" onClick={onClose}>Close Question</button>
+      <button className="btn-danger text-sm w-full" onClick={onClose}>Закрыть вопрос</button>
     </div>
   );
 }

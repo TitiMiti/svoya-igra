@@ -27,11 +27,11 @@ export default function FinalJeopardyEditor({
       form.append('file', prepareMediaUpload(file));
       const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+      if (!res.ok) throw new Error(data.error ?? 'Не удалось загрузить файл');
       setMediaType(data.mediaType);
       setMediaUrl(data.url);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Upload failed');
+      alert(err instanceof Error ? err.message : 'Не удалось загрузить файл');
     } finally {
       setUploading(false);
     }
@@ -53,17 +53,17 @@ export default function FinalJeopardyEditor({
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-900 border-2 border-jeopardy-gold rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-gray-700">
-          <h2 className="text-xl font-bold text-jeopardy-gold">⚡ Final Jeopardy</h2>
+          <h2 className="text-xl font-bold text-jeopardy-gold">Финальный вопрос</h2>
           <button className="text-gray-400 hover:text-white text-2xl" onClick={onClose}>✕</button>
         </div>
 
         <div className="p-4 space-y-4">
           {/* Category */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Category</label>
+            <label className="block text-sm text-gray-400 mb-1">Тема</label>
             <input
               className="input-field"
-              placeholder="e.g. WORLD CAPITALS"
+              placeholder="Например: СТОЛИЦЫ МИРА"
               value={category}
               onChange={e => setCategory(e.target.value)}
             />
@@ -71,10 +71,10 @@ export default function FinalJeopardyEditor({
 
           {/* Clue */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Clue (shown to contestants)</label>
+            <label className="block text-sm text-gray-400 mb-1">Вопрос — виден игрокам</label>
             <textarea
               className="input-field h-24 resize-none"
-              placeholder="This is the Final Jeopardy clue..."
+              placeholder="Текст финального вопроса…"
               value={clue}
               onChange={e => setClue(e.target.value)}
             />
@@ -82,10 +82,10 @@ export default function FinalJeopardyEditor({
 
           {/* Response */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Response (correct answer)</label>
+            <label className="block text-sm text-gray-400 mb-1">Правильный ответ</label>
             <input
               className="input-field"
-              placeholder="What is...?"
+              placeholder="Ответ…"
               value={response}
               onChange={e => setResponse(e.target.value)}
             />
@@ -93,7 +93,7 @@ export default function FinalJeopardyEditor({
 
           {/* Timer */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Answer timer (seconds)</label>
+            <label className="block text-sm text-gray-400 mb-1">Время на ответ, секунды</label>
             <input
               type="number"
               min={5}
@@ -106,10 +106,10 @@ export default function FinalJeopardyEditor({
 
           {/* Media */}
           <div>
-            <label className="block text-sm text-gray-400 mb-2">Media (optional)</label>
+            <label className="block text-sm text-gray-400 mb-2">Медиа — необязательно</label>
             <div className="flex gap-2 mb-3 flex-wrap">
               <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
-                {uploading ? 'Загрузка...' : '📁 Фото / видео / аудио'}
+                {uploading ? 'Загрузка…' : 'Фото / видео / аудио'}
                 <input
                   type="file"
                   className="hidden"
@@ -121,12 +121,12 @@ export default function FinalJeopardyEditor({
               <button
                 className="btn-ghost text-sm py-1 px-3"
                 onClick={() => { setMediaType('youtube'); setMediaUrl(''); }}
-              >▶ YouTube URL</button>
+              >▶ Ссылка YouTube</button>
               {mediaUrl && (
                 <button
                   className="btn-danger text-sm py-1 px-3"
                   onClick={() => { setMediaType(undefined); setMediaUrl(''); }}
-                >Remove Media</button>
+                >Удалить медиа</button>
               )}
             </div>
 
@@ -145,13 +145,13 @@ export default function FinalJeopardyEditor({
 
         <div className="flex items-center justify-between gap-2 p-4 border-t border-gray-700">
           {finalJeopardy ? (
-            <button className="btn-danger text-sm" onClick={() => { onRemove(); onClose(); }}>Remove Final Jeopardy</button>
+            <button className="btn-danger text-sm" onClick={() => { onRemove(); onClose(); }}>Удалить финал</button>
           ) : <div />}
           <button
             className="btn-primary"
             disabled={!category.trim() || !clue.trim()}
             onClick={save}
-          >Save</button>
+          >Сохранить</button>
         </div>
       </div>
     </div>

@@ -38,13 +38,13 @@ export default function DDHostPanel({
 
   return (
     <div className="space-y-3">
-      <div className="text-yellow-300 font-black text-lg">⭐ Daily Double</div>
-      <div className="text-jeopardy-gold font-black text-xl">${activeQ.value}</div>
+      <div className="text-yellow-300 font-black text-lg">Вопрос со ставкой</div>
+      <div className="text-jeopardy-gold font-black text-xl">{activeQ.value} очков</div>
 
       {dd.stage === 'picking' && (
         <div className="space-y-2">
           <div className="bg-yellow-900 border border-yellow-500 rounded p-3 text-sm text-yellow-200 text-center">
-            No player has answered correctly yet — pick who's wagering.
+            Выберите игрока, который сделает ставку.
           </div>
           {gameState.players.map(p => (
             <button
@@ -53,10 +53,10 @@ export default function DDHostPanel({
               onClick={() => pick(p.id)}
             >
               <span className="font-bold">{p.name}</span>
-              <span className="text-gray-400">Pick</span>
+              <span className="text-gray-400">Выбрать</span>
             </button>
           ))}
-          {gameState.players.length === 0 && <p className="text-gray-500 text-sm">No players yet.</p>}
+          {gameState.players.length === 0 && <p className="text-gray-500 text-sm">Ждём игроков.</p>}
         </div>
       )}
 
@@ -64,15 +64,15 @@ export default function DDHostPanel({
         <div className="space-y-2">
           <div className="bg-gray-800 rounded p-3 text-sm">
             <div className="font-bold">{player.name}</div>
-            <div className="text-gray-400">Max wager: ${dd.maxWager}</div>
+            <div className="text-gray-400">Максимум: {dd.maxWager} очков</div>
             <div className="text-gray-400 mt-1 animate-pulse">
-              {dd.hasDevice ? 'Waiting for their wager…' : 'No device connected — enter their wager below.'}
+              {dd.hasDevice ? 'Ждём ставку игрока…' : 'У игрока нет устройства. Введите ставку ниже.'}
             </div>
           </div>
           <div className="flex gap-1">
             <input
               className="input-field text-sm py-1 flex-1"
-              placeholder="wager"
+              placeholder="Ставка"
               value={overrideAmount}
               onChange={e => setOverrideAmount(e.target.value.replace(/[^0-9]/g, ''))}
               disabled={!overrideUnlocked}
@@ -82,11 +82,11 @@ export default function DDHostPanel({
               onClick={applyOverride}
               disabled={!overrideUnlocked}
             >
-              Set
+              Принять
             </button>
           </div>
           {!overrideUnlocked && (
-            <p className="text-[10px] text-gray-500">Override unlocks once {player.name} submits a wager.</p>
+            <p className="text-xs text-gray-500">Ставку можно изменить после того, как {player.name} отправит её.</p>
           )}
         </div>
       )}
@@ -95,26 +95,26 @@ export default function DDHostPanel({
         <div className="space-y-3">
           <div className="bg-gray-800 rounded p-3 text-sm">
             <div className="font-bold">{player.name}</div>
-            <div className="text-jeopardy-gold font-black text-lg">Wager: ${dd.wager}</div>
+            <div className="text-jeopardy-gold font-black text-lg">Ставка: {dd.wager}</div>
           </div>
 
           {!gameState.dailyDoubleRevealed ? (
             <button className="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-2 rounded transition-colors" onClick={onReveal}>
-              ▶ Reveal Question
+              ▶ Показать вопрос
             </button>
           ) : (
             <>
               <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed">{activeQ.clue}</div>
               <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
-                <div className="text-[10px] text-gray-500 uppercase mb-1">Answer</div>
+                <div className="text-xs text-gray-500 uppercase mb-1">Ответ</div>
                 {activeQ.response}
               </div>
               <div className="flex gap-2">
                 <button className="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded" onClick={() => onAward(player.id, true)}>
-                  ✓ Correct
+                  ✓ Верно
                 </button>
                 <button className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2 rounded" onClick={() => onAward(player.id, false)}>
-                  ✗ Wrong
+                  ✗ Неверно
                 </button>
               </div>
             </>
@@ -122,7 +122,7 @@ export default function DDHostPanel({
         </div>
       )}
 
-      <button className="btn-danger text-sm w-full" onClick={onClose}>Close Question</button>
+      <button className="btn-danger text-sm w-full" onClick={onClose}>Закрыть вопрос</button>
     </div>
   );
 }

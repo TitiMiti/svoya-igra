@@ -101,7 +101,9 @@
 .text-white { color: #000; }
 .bg-jeopardy-blue, .bg-black, [class*='bg-jeopardy-blue/'] { color: #fff; }
 .bg-jeopardy-blue .text-white, .bg-black .text-white { color: #fff; }
+[class*='bg-red-'].text-white, [class*='bg-red-'] .text-white { color: #fff; }
 .bg-jeopardy-blue .text-jeopardy-gold { color: #5ff; }
+.bg-jeopardy-blue.text-jeopardy-gold { color: #5ff; }
 .text-jeopardy-gold { color: #005555; }
 .bg-jeopardy-gold { background-color: #0aa; color: #000; }
 .text-jeopardy-dark { color: #000; }
@@ -135,13 +137,17 @@
 .retro-host > :first-child { border-bottom: 3px solid #000; }
 .retro-host .w-80 { width: 380px; border-left: 3px solid #000; }
 .retro-host .grid .bg-jeopardy-blue { min-height: 68px; }
-.retro-host .grid .bg-jeopardy-blue:first-child { color: #fff; }
 .retro-host .grid { background: #555; padding: 4px; border: 3px solid #000; }
 .retro-host .grid > div.bg-jeopardy-blue { background: #0aa; color: #000; }
 .retro-host .grid button { font-size: 26px; }
 .retro-host .border-b { border-bottom-width: 2px; }
 .retro-host h2 { color: #000; }
 .retro-host [class*='bg-gray-800'] { background: #ccc; }
+.retro-editor > .flex { flex-wrap: wrap; border-bottom: 2px solid #000; }
+.retro-editor > .flex > .input-field { min-width: 120px; flex: 1; }
+.retro-editor > .flex > .ml-auto { display: flex; flex-wrap: wrap; }
+.retro-editor > .flex-1 { min-width: 0; }
+.retro-editor .fixed > div { box-shadow: 6px 6px 0 #000; }
 
 .retro-board { padding: 8px; height: 100dvh; min-height: 580px; }
 .retro-board-title { border: 3px solid #000; border-bottom: 0; background: #0aa; display: flex; align-items: center; justify-content: space-between; padding: 4px 14px; gap: 12px; font-size: 22px; }
@@ -164,6 +170,34 @@
 .retro-question .bg-black\/60 { background: #0aa; color: #000; }
 .retro-question .bg-black\/60 .text-jeopardy-gold { color: #000; text-shadow: none !important; }
 .retro-hint { border: 2px solid #000; background: #ddd; color: #000; padding: 8px 12px; }
+.retro-panel { border: 3px solid #000; background: #aaa; box-shadow: 6px 6px 0 #000; }
+.retro-panel h1 { background: #0aa; color: #000; margin: -24px -24px 24px; padding: 16px 24px; border-bottom: 3px solid #000; }
+.retro-final { background: #aaa; border: 8px solid #000; color: #000; overflow-y: auto; }
+.retro-final [style*='text-shadow'] { text-shadow: none !important; }
+.retro-final .bg-black\/60 { background: #0aa; color: #000; }
+.retro-final .bg-black\/60 .text-white { color: #000; }
+.retro-final .bg-black\/60.text-jeopardy-gold { color: #000; }
+#root:has(.retro-board) { display: flex; flex-direction: column; height: 100dvh; }
+#root:has(.retro-board) .retro-board { flex: 1; height: auto; }
+[aria-label='Звуковые сигналы'] {
+  position: relative;
+  inset: auto;
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 16px;
+  flex-shrink: 0;
+  margin: 8px 8px 0;
+  padding: 6px 12px;
+  border: 2px solid #000;
+  background: #aaa;
+  color: #000;
+}
+[aria-label='Звуковые сигналы'] button { min-height: 36px; border: 2px solid #000; background: #0aa; padding: 4px 10px; }
+[aria-label='Звуковые сигналы'] > div, [aria-label='Звуковые сигналы'] label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+[aria-label='Звуковые сигналы'] input { max-width: 130px; }
 
 .retro-buzzer { padding: 24px 16px; }
 .retro-buzzer > :first-child { border: 2px solid #000; background: #0aa; color: #000; padding: 6px 16px; }
@@ -204,4 +238,13 @@
   .retro-scorebar > div { min-width: 100px; }
   .retro-host > :first-child { gap: 12px; padding: 12px; }
   .retro-host .grid button { font-size: 24px; }
+  .retro-editor > .flex { gap: 12px; padding: 12px; }
+  .retro-editor > .flex > .ml-auto { margin-left: 0; gap: 8px; }
+  .retro-editor > .flex > .input-field { max-width: 100%; }
+  .retro-podium { gap: 8px; }
+  .retro-podium > div { min-width: 0; max-width: 30%; }
+  .retro-podium > div > div { max-width: 100%; }
+  .retro-final { padding: 16px 12px; border-width: 4px; }
+  .retro-final .px-16, .retro-final .px-12 { padding-left: 16px; padding-right: 16px; }
+  [aria-label='Звуковые сигналы'] { margin: 4px 4px 0; justify-content: center; }
 }

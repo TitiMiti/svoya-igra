@@ -24,7 +24,7 @@ export default function WagerInput({ heading, subtitle, maxWager, locked, locked
       <div className="text-center">
         {heading && <h2 className="text-xl font-black text-jeopardy-gold mb-2">{heading}</h2>}
         <p className="text-white text-lg">
-          Wager locked: <span className="text-jeopardy-gold font-black">${lockedAmount ?? maxWager}</span>
+          Ставка принята: <span className="text-jeopardy-gold font-black">{lockedAmount ?? maxWager}</span>
         </p>
         {waitingText && <p className="text-gray-500 text-sm mt-4 animate-pulse">{waitingText}</p>}
       </div>
@@ -41,25 +41,26 @@ export default function WagerInput({ heading, subtitle, maxWager, locked, locked
             inputMode="numeric"
             className="input-field text-2xl text-center py-4 mb-3"
             placeholder="0"
+            aria-label="Ставка в очках"
             value={wagerInput}
             onChange={e => setWagerInput(e.target.value.replace(/[^0-9]/g, ''))}
           />
           <div className="flex gap-2 mb-4">
-            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput('0')}>$0</button>
-            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput(String(Math.floor(maxWager / 2)))}>Half</button>
-            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput(String(maxWager))}>All-in</button>
+            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput('0')}>0</button>
+            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput(String(Math.floor(maxWager / 2)))}>Половина</button>
+            <button className="btn-ghost flex-1 text-sm" onClick={() => setWagerInput(String(maxWager))}>Всё</button>
           </div>
           {error && <p className="text-red-400 text-sm mb-2">{error}</p>}
           <button className="btn-primary w-full py-3" onClick={() => setConfirming(true)}>
-            Wager ${amount}
+            Поставить {amount}
           </button>
         </>
       ) : (
         <div>
-          <p className="text-white text-lg mb-4">Lock in <span className="text-jeopardy-gold font-black">${amount}</span>? This can't be changed.</p>
+          <p className="text-white text-lg mb-4">Подтвердить ставку <span className="text-jeopardy-gold font-black">{amount}</span>? Изменить её будет нельзя.</p>
           <div className="flex gap-2">
-            <button className="btn-ghost flex-1" onClick={() => setConfirming(false)}>Back</button>
-            <button className="btn-primary flex-1" onClick={() => onLock(amount)}>Confirm</button>
+            <button className="btn-ghost flex-1" onClick={() => setConfirming(false)}>Назад</button>
+            <button className="btn-primary flex-1" onClick={() => onLock(amount)}>Подтвердить</button>
           </div>
         </div>
       )}

@@ -37,7 +37,7 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
   function lockWager(amount: number) {
     socket.emit(SOCKET_EVENTS.FJ_WAGER, { amount }, (res: Ack) => {
       if (res.ok) { setWagerLocked(true); setLockedWagerAmount(amount); setWagerError(''); }
-      else setWagerError(res.error ?? 'Could not lock wager');
+      else setWagerError(res.error ?? 'Не удалось принять ставку');
     });
   }
 
@@ -58,8 +58,8 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
   if (!contestant) {
     return (
       <div className="text-center">
-        <h2 className="text-2xl font-black text-jeopardy-gold mb-2">Final Jeopardy</h2>
-        <p className="text-gray-400">You joined too late to play this round — watch the board!</p>
+        <h2 className="text-2xl font-black text-jeopardy-gold mb-2">Финал</h2>
+        <p className="text-gray-400">Вы подключились после начала финала. Следите за табло!</p>
       </div>
     );
   }
@@ -67,8 +67,8 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
   if (fj.stage === 'intro') {
     return (
       <div className="text-center fj-glow">
-        <h2 className="text-3xl font-black text-jeopardy-gold">FINAL JEOPARDY!</h2>
-        <p className="text-gray-300 mt-3 animate-pulse">is coming…</p>
+        <h2 className="text-3xl font-black text-jeopardy-gold">ФИНАЛ</h2>
+        <p className="text-gray-300 mt-3">Скоро начинаем…</p>
       </div>
     );
   }
@@ -77,11 +77,11 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
     return (
       <WagerInput
         heading={fj.category ?? undefined}
-        subtitle={`Your score: $${contestant.preScore} · Max wager: $${contestant.maxWager}`}
+        subtitle={`Ваш счёт: ${contestant.preScore} · Максимум: ${contestant.maxWager}`}
         maxWager={contestant.maxWager}
         locked={wagerLocked || contestant.hasWagered}
         lockedAmount={wagerLocked ? lockedWagerAmount : contestant.maxWager}
-        waitingText="Waiting for other contestants…"
+        waitingText="Ждём ставки остальных игроков…"
         onLock={lockWager}
         error={wagerError}
       />
@@ -92,7 +92,7 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
     return (
       <div className="text-center max-w-sm">
         <h2 className="text-xl font-black text-jeopardy-gold mb-3">{fj.category}</h2>
-        <p className="text-gray-400 mb-4">Get ready…</p>
+        <p className="text-gray-400 mb-4">Приготовьтесь…</p>
         <p className="text-white text-lg leading-relaxed">{fj.clue}</p>
       </div>
     );
@@ -103,23 +103,24 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
     if (answerLocked) {
       return (
         <div className="text-center">
-          <div className="text-jeopardy-gold font-black text-3xl mb-2">{seconds ?? 0}s</div>
-          <p className="text-green-400 font-bold">Answer submitted!</p>
+          <div className="text-jeopardy-gold font-black text-3xl mb-2">{seconds ?? 0} с</div>
+          <p className="text-green-400 font-bold">Ответ принят!</p>
         </div>
       );
     }
     return (
       <div className="w-full max-w-sm text-center">
-        <div className={`font-black text-3xl mb-3 ${seconds !== null && seconds <= 5 ? 'text-red-400' : 'text-jeopardy-gold'}`}>{seconds ?? 0}s</div>
+        <div className={`font-black text-3xl mb-3 ${seconds !== null && seconds <= 5 ? 'text-red-400' : 'text-jeopardy-gold'}`}>{seconds ?? 0} с</div>
         <textarea
           autoFocus
           className="input-field h-28 resize-none mb-3"
-          placeholder="What is…"
+          placeholder="Ваш ответ…"
+          aria-label="Ваш ответ на финальный вопрос"
           value={answerText}
           onChange={e => handleDraft(e.target.value)}
           maxLength={LIMITS.ANSWER_MAX}
         />
-        <button className="btn-primary w-full py-3" onClick={submitAnswer}>Submit</button>
+        <button className="btn-primary w-full py-3" onClick={submitAnswer}>Отправить</button>
       </div>
     );
   }
@@ -127,11 +128,11 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
   if (fj.stage === 'locked') {
     return (
       <div className="text-center stamp-in">
-        <div className="text-red-400 font-black text-2xl mb-3">TIME'S UP</div>
+        <div className="text-red-400 font-black text-2xl mb-3">ВРЕМЯ ВЫШЛО</div>
         {answerText.trim() ? (
-          <p className="text-white">Your answer: <span className="italic">{answerText}</span></p>
+          <p className="text-white">Ваш ответ: <span className="italic">{answerText}</span></p>
         ) : (
-          <p className="text-gray-400">No answer submitted — you're out.</p>
+          <p className="text-gray-400">Вы не отправили ответ.</p>
         )}
       </div>
     );
@@ -142,7 +143,7 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
     if (!revealed) {
       return (
         <div className="text-center">
-          <p className="text-gray-400 animate-pulse">Waiting for your turn to be revealed…</p>
+          <p className="text-gray-400">Ждём, пока ведущий откроет ваш ответ…</p>
         </div>
       );
     }
@@ -150,9 +151,9 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
     return (
       <div className="text-center">
         <div className={`inline-block font-black text-2xl px-6 py-3 rounded-xl mb-3 ${revealed.correct ? 'bg-green-600' : 'bg-red-600'} text-white`}>
-          {revealed.correct ? '✓ Correct!' : '✗ Wrong'}
+          {revealed.correct ? '✓ Верно!' : '✗ Неверно'}
         </div>
-        <p className="text-gray-300">Wager: ${revealed.wager}</p>
+        <p className="text-gray-300">Ставка: {revealed.wager}</p>
         <p className="text-jeopardy-gold font-black text-xl mt-2">
           {formatMoney(myScore)}
         </p>

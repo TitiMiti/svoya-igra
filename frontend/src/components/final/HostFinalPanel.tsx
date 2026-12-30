@@ -38,19 +38,19 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
 
   return (
     <div className="space-y-3">
-      <div className="text-jeopardy-gold font-black text-lg">⚡ Final Jeopardy</div>
-      <div className="text-xs text-gray-500 uppercase">{fj.stage}</div>
+      <div className="text-jeopardy-gold font-black text-lg">Финал</div>
+      <div className="text-xs text-gray-500 uppercase">{{ intro: 'Начало', wagering: 'Ставки', clue: 'Вопрос', answering: 'Ответы', locked: 'Время вышло', reveal: 'Проверка', response: 'Правильный ответ', final: 'Результаты' }[fj.stage]}</div>
 
       {board.finalJeopardy && (
         <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
-          <div className="text-[10px] text-gray-500 uppercase mb-1">Correct Response</div>
+          <div className="text-xs text-gray-500 uppercase mb-1">Правильный ответ</div>
           {board.finalJeopardy.response}
         </div>
       )}
 
       {fj.stage === 'answering' && remainingMs != null && (
         <div className="text-center text-3xl font-black text-jeopardy-gold tabular-nums">
-          {Math.ceil(remainingMs / 1000)}s
+          {Math.ceil(remainingMs / 1000)} с
         </div>
       )}
 
@@ -65,22 +65,22 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
             <div key={c.playerId} className={`bg-gray-800 rounded p-2 text-xs ${isCurrent ? 'ring-2 ring-jeopardy-gold' : ''}`}>
               <div className="flex justify-between items-center">
                 <span className="font-bold">{c.playerName}</span>
-                <span className="text-gray-500">max ${c.maxWager}</span>
+                <span className="text-gray-500">макс. {c.maxWager}</span>
               </div>
               <div className="text-gray-400 mt-1">
-                Wager: <span className="text-white">{wager !== undefined ? `$${wager}` : '—'}</span>
+                Ставка: <span className="text-white">{wager !== undefined ? wager : '—'}</span>
               </div>
               <div className="text-gray-400 truncate">
-                Answer: <span className="text-white">{answer || (draft ? `(typing) ${draft}` : '—')}</span>
+                Ответ: <span className="text-white">{answer || (draft ? `(пишет) ${draft}` : '—')}</span>
               </div>
               {overridePlayerId === c.playerId ? (
                 <div className="flex gap-1 mt-1">
-                  <input className="input-field text-xs py-0.5 w-16" placeholder="wager" value={overrideWager} onChange={e => setOverrideWager(e.target.value)} />
-                  <input className="input-field text-xs py-0.5 flex-1" placeholder="answer" value={overrideAnswer} onChange={e => setOverrideAnswer(e.target.value)} />
-                  <button className="text-xs bg-jeopardy-gold text-jeopardy-dark px-2 rounded" onClick={() => applyOverride(c.playerId)}>Set</button>
+                  <input className="input-field text-xs py-0.5 w-16" placeholder="Ставка" value={overrideWager} onChange={e => setOverrideWager(e.target.value)} />
+                  <input className="input-field text-xs py-0.5 flex-1" placeholder="Ответ" value={overrideAnswer} onChange={e => setOverrideAnswer(e.target.value)} />
+                  <button className="text-xs bg-jeopardy-gold text-jeopardy-dark px-2 rounded" onClick={() => applyOverride(c.playerId)}>ОК</button>
                 </div>
               ) : (
-                <button className="text-[10px] text-gray-500 hover:text-white mt-1" onClick={() => setOverridePlayerId(c.playerId)}>Override…</button>
+                <button className="text-xs text-gray-500 hover:text-white mt-1" onClick={() => setOverridePlayerId(c.playerId)}>Изменить…</button>
               )}
             </div>
           );
@@ -91,7 +91,7 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
       <div className="space-y-2 pt-2 border-t border-gray-700">
         {fj.stage === 'intro' && (
           <button className="w-full bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_REVEAL_CATEGORY, { roomCode })}>
-            Reveal Category
+            Показать тему
           </button>
         )}
 
@@ -102,56 +102,56 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
               className={`w-full font-bold py-2 rounded ${missing.length ? 'bg-orange-600 hover:bg-orange-500 text-white' : 'bg-jeopardy-gold text-jeopardy-dark'}`}
               onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_REVEAL_CLUE, { roomCode, force: missing.length > 0 })}
             >
-              {missing.length ? `Force reveal — ${missing.length} missing wager(s) = $0` : 'Reveal Clue'}
+              {missing.length ? `Открыть вопрос · без ставки: ${missing.length}, по 0 очков` : 'Показать вопрос'}
             </button>
           );
         })()}
 
         {fj.stage === 'clue' && (
           <button className="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_START_TIMER, { roomCode })}>
-            ⏱ Start Timer
+            Запустить таймер
           </button>
         )}
 
         {fj.stage === 'locked' && (
           <button className="w-full bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_BEGIN_REVEAL, { roomCode })}>
-            Begin Reveal
+            Проверить ответы
           </button>
         )}
 
         {fj.stage === 'reveal' && currentContestant && (
           <div className="space-y-2">
-            <div className="text-center text-sm text-gray-400">Revealing: <span className="text-white font-bold">{currentContestant.playerName}</span></div>
+            <div className="text-center text-sm text-gray-400">Ответ игрока: <span className="text-white font-bold">{currentContestant.playerName}</span></div>
             {fj.revealStep === 'name' && (
               <button className="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_REVEAL_STEP, { roomCode })}>
-                Show Wager
+                Показать ставку
               </button>
             )}
             {fj.revealStep === 'wager' && (
               <button className="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_REVEAL_STEP, { roomCode })}>
-                Show Answer
+                Показать ответ
               </button>
             )}
             {fj.revealStep === 'answer' && (
               <div className="flex gap-2">
                 <button className="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_JUDGE, { roomCode, playerId: currentContestant.playerId, correct: true })}>
-                  ✓ Correct
+                  ✓ Верно
                 </button>
                 <button className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_JUDGE, { roomCode, playerId: currentContestant.playerId, correct: false })}>
-                  ✗ Wrong
+                  ✗ Неверно
                 </button>
               </div>
             )}
             {fj.revealStep === 'judged' && (
               <div className="space-y-2">
-                <button className="text-xs text-gray-500 hover:text-red-400 w-full" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_UNDO, { roomCode })}>↺ Undo</button>
+                <button className="text-xs text-gray-500 hover:text-red-400 w-full" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_UNDO, { roomCode })}>↺ Отменить оценку</button>
                 {!isLast ? (
                   <button className="w-full bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_NEXT, { roomCode })}>
-                    Next Contestant
+                    Следующий игрок
                   </button>
                 ) : (
                   <button className="w-full bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_SHOW_RESPONSE, { roomCode })}>
-                    Show Correct Response
+                    Показать правильный ответ
                   </button>
                 )}
               </div>
@@ -161,20 +161,20 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
 
         {fj.stage === 'response' && (
           <button className="w-full bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_SCOREBOARD, { roomCode })}>
-            Final Scoreboard
+            Результаты игры
           </button>
         )}
 
         {fj.stage === 'final' && (
           <div className="flex gap-2">
             <button className="flex-1 btn-danger" onClick={() => socket.emit(SOCKET_EVENTS.HOST_FJ_EXIT, { roomCode })}>
-              Return to Board
+              Вернуться к табло
             </button>
             <button
               className="flex-1 bg-jeopardy-gold text-jeopardy-dark font-bold py-2 rounded"
-              onClick={() => { if (confirm('End the game and show the leaderboard?')) socket.emit(SOCKET_EVENTS.HOST_END_GAME, { roomCode }); }}
+              onClick={() => { if (confirm('Завершить игру и показать результаты?')) socket.emit(SOCKET_EVENTS.HOST_END_GAME, { roomCode }); }}
             >
-              End Game
+              Завершить игру
             </button>
           </div>
         )}

@@ -11,18 +11,18 @@ export default function DDPlayerWager({ dailyDouble }: { dailyDouble: DailyDoubl
 
   function lockWager(amount: number) {
     socket.emit(SOCKET_EVENTS.DD_WAGER, { amount }, (res: Ack) => {
-      if (!res.ok) setError(res.error ?? 'Could not lock wager');
+      if (!res.ok) setError(res.error ?? 'Не удалось принять ставку');
     });
   }
 
   return (
     <WagerInput
-      heading="Daily Double!"
-      subtitle={`Max wager: $${dailyDouble.maxWager}`}
+      heading="Вопрос со ставкой"
+      subtitle={`Максимум: ${dailyDouble.maxWager} очков`}
       maxWager={dailyDouble.maxWager}
       locked={dailyDouble.stage !== 'wagering'}
       lockedAmount={dailyDouble.wager ?? undefined}
-      waitingText="Get ready…"
+      waitingText="Приготовьтесь…"
       onLock={lockWager}
       error={error}
     />

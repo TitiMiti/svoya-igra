@@ -104,14 +104,14 @@ export default function Leaderboard({ gameState, compact, myId }: { gameState: G
     const me = myId ? rows.find(r => r.playerId === myId) : undefined;
     return (
       <div className="text-center">
-        <div className="text-jeopardy-gold font-black text-2xl mb-1">Final Standings</div>
+        <div className="text-jeopardy-gold font-black text-2xl mb-1">Результаты игры</div>
         {rows.map(r => (
           <div key={r.playerId} className={`flex justify-between text-sm py-1 border-b border-gray-800 ${r.playerId === myId ? 'text-white font-bold' : ''}`}>
             <span>{rankLabel(r)} {r.name}</span>
-            <span className="text-jeopardy-gold font-bold">${r.finalScore}</span>
+            <span className="text-jeopardy-gold font-bold">{r.finalScore}</span>
           </div>
         ))}
-        {me && <div className="text-gray-400 text-xs mt-2">You finished {rankLabel(me)}</div>}
+        {me && <div className="text-gray-400 text-xs mt-2">Ваше место: {rankLabel(me)}</div>}
       </div>
     );
   }
@@ -140,12 +140,12 @@ export default function Leaderboard({ gameState, compact, myId }: { gameState: G
         })}
       </div>
 
-      <div className="text-center text-jeopardy-gold font-black text-4xl mb-6" style={{ textShadow: '3px 3px 0 #000' }}>
-        FINAL SCOREBOARD
+      <div className="text-center text-jeopardy-gold font-black text-4xl mb-6">
+        РЕЗУЛЬТАТЫ ИГРЫ
       </div>
 
       {/* Podium — grouped by rank so ties all appear */}
-      <div className="flex items-end justify-center gap-4 mb-8">
+      <div className="retro-podium flex items-end justify-center gap-4 mb-8">
         {[2, 1, 3].map((rank, i) => {
           const group = podiumGroups.find(g => g.rank === rank);
           if (!group) return null;
@@ -156,7 +156,7 @@ export default function Leaderboard({ gameState, compact, myId }: { gameState: G
                 <div key={r.playerId} className="mb-1">
                   <div className="w-2 h-2 rounded-full mx-auto mb-1" style={{ background: r.color }} />
                   <div className="font-bold text-white truncate max-w-[140px]">{r.name}</div>
-                  <div className="text-jeopardy-gold font-black text-xl">${r.finalScore}</div>
+                  <div className="text-jeopardy-gold font-black text-xl">{r.finalScore}</div>
                 </div>
               ))}
               <div
@@ -175,18 +175,18 @@ export default function Leaderboard({ gameState, compact, myId }: { gameState: G
         <table className="w-full text-sm text-white">
           <thead>
             <tr className="text-gray-400 text-xs uppercase border-b border-gray-700">
-              <th className="p-2 text-left">Rank</th>
-              <th className="p-2 text-left">Player</th>
-              {hasFj && <th className="p-2 text-right">Pre-FJ</th>}
-              {hasFj && <th className="p-2 text-right">Wager</th>}
-              {hasFj && <th className="p-2 text-center">Result</th>}
-              {hasFj && <th className="p-2 text-right">Change</th>}
-              <th className="p-2 text-right">Final</th>
+              <th className="p-2 text-left">Место</th>
+              <th className="p-2 text-left">Игрок</th>
+              {hasFj && <th className="p-2 text-right">До финала</th>}
+              {hasFj && <th className="p-2 text-right">Ставка</th>}
+              {hasFj && <th className="p-2 text-center">Ответ</th>}
+              {hasFj && <th className="p-2 text-right">Изменение</th>}
+              <th className="p-2 text-right">Итог</th>
               <th className="p-2 text-right">✓</th>
               <th className="p-2 text-right">✗</th>
-              <th className="p-2 text-right">Acc%</th>
-              <th className="p-2 text-right">Buzzes</th>
-              <th className="p-2 text-right">Early</th>
+              <th className="p-2 text-right">Точность</th>
+              <th className="p-2 text-right">Нажатия</th>
+              <th className="p-2 text-right">Рано</th>
             </tr>
           </thead>
           <tbody>
@@ -197,15 +197,15 @@ export default function Leaderboard({ gameState, compact, myId }: { gameState: G
                   <span className="w-2 h-2 rounded-full inline-block" style={{ background: r.color }} />
                   {r.name}
                 </td>
-                {hasFj && <td className="p-2 text-right text-gray-400">${r.preScore}</td>}
-                {hasFj && <td className="p-2 text-right">{r.wager !== null ? `$${r.wager}` : '—'}</td>}
+                {hasFj && <td className="p-2 text-right text-gray-400">{r.preScore}</td>}
+                {hasFj && <td className="p-2 text-right">{r.wager !== null ? r.wager : '—'}</td>}
                 {hasFj && <td className="p-2 text-center">{r.result === 'correct' ? '✅' : r.result === 'wrong' ? '❌' : '—'}</td>}
                 {hasFj && (
                   <td className={`p-2 text-right ${r.change > 0 ? 'text-green-400' : r.change < 0 ? 'text-red-400' : 'text-gray-500'}`}>
                     {formatMoneyChange(r.change)}
                   </td>
                 )}
-                <td className="p-2 text-right font-black text-jeopardy-gold">${r.finalScore}</td>
+                <td className="p-2 text-right font-black text-jeopardy-gold">{r.finalScore}</td>
                 <td className="p-2 text-right text-green-400">{r.correct}</td>
                 <td className="p-2 text-right text-red-400">{r.wrong}</td>
                 <td className="p-2 text-right">{r.accuracy}%</td>
