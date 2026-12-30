@@ -18,5 +18,6 @@ if (!bytes) {
 }
 if (createHash('sha256').update(bytes).digest('hex') !== spec.sha256) throw new Error('FFmpeg source checksum mismatch');
 await fs.writeFile(archive, bytes);
-const result = spawnSync(process.platform === 'win32' ? 'bash.exe' : 'bash', [path.join(root, 'scripts', 'ffprobe.sh'), root, spec.version], { stdio: 'inherit', env: { ...process.env, MSYS2_ARG_CONV_EXCL: '*' } });
+const bashPath = value => process.platform === 'win32' ? value.replaceAll('\\', '/') : value;
+const result = spawnSync(process.platform === 'win32' ? 'bash.exe' : 'bash', [bashPath(path.join(root, 'scripts', 'ffprobe.sh')), bashPath(root), spec.version], { stdio: 'inherit', env: { ...process.env, MSYS2_ARG_CONV_EXCL: '*' } });
 if (result.status !== 0) throw new Error('FFprobe build failed');

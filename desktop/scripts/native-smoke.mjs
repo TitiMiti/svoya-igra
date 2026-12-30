@@ -30,7 +30,7 @@ if (process.platform === 'win32') {
   await run('hdiutil', ['attach', '-readonly', '-nobrowse', '-mountpoint', mount, path.join(release, artifact)]);
   const app = (await fs.readdir(mount)).find(name => name.endsWith('.app'));
   assert(app); install = path.join(fixture, app);
-  await fs.cp(path.join(mount, app), install, { recursive: true });
+  await fs.cp(path.join(mount, app), install, { recursive: true, verbatimSymlinks: true });
   await run('hdiutil', ['detach', mount]);
   const binaries = await fs.readdir(path.join(install, 'Contents', 'MacOS'));
   assert.equal(binaries.length, 1); executable = path.join(install, 'Contents', 'MacOS', binaries[0]);
