@@ -62,11 +62,11 @@ try {
   await act('host:open-question', { questionId: 'q1', isDailyDouble: false }, state => state.activeQuestionId === 'q1');
   let observed = event(tv, 'game:state'); tv.emit('get:state', { roomCode });
   let state = await observed;
-  assert.equal(state.activeQuestion.clue, 'Вопрос один');
+  assert.equal(state.activeQuestion.content[0].text, 'Вопрос один');
   assert(!JSON.stringify(state).includes('SECRET_'));
 
   state = await act('host:reveal-hint', { questionId: 'q1', expectedCount: 0 }, state => state.revealedHintCount === 1);
-  assert.deepEqual(state.revealedHints, ['HINT_FIRST']);
+  assert.equal(state.revealedHints[0][0].text, 'HINT_FIRST');
   assert(!JSON.stringify(state).includes('SECRET_HINT_SECOND'));
   const spectator = await connect();
   observed = event(spectator, 'game:state'); spectator.emit('board:join', { roomCode });
@@ -90,7 +90,7 @@ try {
   assert.equal(rejoined.id, first.id); assert.equal(rejoined.buzzSoundId, first.buzzSoundId); assert.equal(rejoined.score, 100);
   await act('host:show-response', {}, state => state.responseVisible);
   observed = event(tv, 'game:state'); tv.emit('get:state', { roomCode });
-  assert.equal((await observed).activeQuestion.response, 'SECRET_RESPONSE_1');
+  assert.equal((await observed).activeQuestion.answer[0].text, 'SECRET_RESPONSE_1');
   await act('host:close-question', {}, state => !state.activeQuestionId);
   state = await act('host:open-question', { questionId: 'q2', isDailyDouble: false }, state => state.activeQuestionId === 'q2');
   assert.equal(state.revealedHintCount, 0); assert.deepEqual(state.revealedHints, []);

@@ -3,7 +3,8 @@ import type { GameState } from '@shared/types';
 import { useCountdown } from './useCountdown';
 import Leaderboard from '../shared/Leaderboard';
 import { playFinalJeopardy, playTick, playTimesUp, playReveal, playThinkingPulse, stopThinkingPulse } from '../../utils/sounds';
-import QuestionMedia from '../shared/QuestionMedia';
+import ContentBlocks from '../shared/ContentBlocks';
+import HintList from '../shared/HintList';
 
 function CountdownRing({ remainingMs, totalMs }: { remainingMs: number; totalMs: number }) {
   const pct = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
@@ -103,10 +104,10 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
       {(fj.stage === 'clue' || fj.stage === 'answering') && (
         <div className="text-center max-w-4xl">
           <div className="text-jeopardy-gold font-black text-2xl mb-4 uppercase tracking-widest">{fj.category}</div>
-          <QuestionMedia mediaType={fj.mediaType} mediaUrl={fj.mediaUrl} autoPlay />
           <div className="text-white text-3xl md:text-5xl font-black leading-tight" style={{ textShadow: '2px 2px 0 #000' }}>
-            {fj.clue}
+            <ContentBlocks blocks={fj.content} playbackKey={`${fj.stage}:${fj.revealedHintCount}`} />
           </div>
+          <HintList hints={fj.revealedHints} playbackKey={`${fj.stage}:${fj.revealedHintCount}`} />
 
           {fj.stage === 'clue' && (
             <div className="mt-10 text-gray-300 text-xl font-bold">Приготовьтесь…</div>
@@ -169,7 +170,7 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
         <div className="text-center fade-up">
           <div className="text-gray-400 text-xl uppercase tracking-widest mb-3">Правильный ответ</div>
           <div className="bg-black/60 border-4 border-jeopardy-gold rounded-2xl px-12 py-8 text-jeopardy-gold font-black text-3xl md:text-5xl max-w-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
-            {fj.response}
+            <ContentBlocks blocks={fj.answer} />
           </div>
         </div>
       )}

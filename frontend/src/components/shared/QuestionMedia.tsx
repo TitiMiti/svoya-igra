@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Question } from '@shared/types';
 import { getYouTubeEmbedUrl } from '../../utils/media';
 
-export default function QuestionMedia({ mediaType, mediaUrl, autoPlay = false }: Pick<Question, 'mediaType' | 'mediaUrl'> & { autoPlay?: boolean }) {
+export default function QuestionMedia({ mediaType, mediaUrl, autoPlay = false }: { mediaType?: 'image' | 'video' | 'audio' | 'youtube'; mediaUrl?: string; autoPlay?: boolean }) {
   const playback = useRef<HTMLMediaElement | null>(null);
   const [failed, setFailed] = useState(false);
 

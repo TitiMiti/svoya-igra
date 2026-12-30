@@ -8,7 +8,7 @@ import { playDailyDouble, playBuzzerReady, playBuzzIn, playQuestionOpen, playCor
 import FinalBoardScreen from '../components/final/FinalBoardScreen';
 import Leaderboard from '../components/shared/Leaderboard';
 import { getRound, isRoundComplete } from '../utils/rounds';
-import QuestionMedia from '../components/shared/QuestionMedia';
+import ContentBlocks from '../components/shared/ContentBlocks';
 import HintList from '../components/shared/HintList';
 import { formatMoney } from '../utils/format';
 import type { BuzzWinnerPayload } from '@shared/buzzSounds';
@@ -193,23 +193,20 @@ function BoardContent() {
             )}
           </div>
 
-          {/* Media */}
-          <QuestionMedia key={showQuestion.id} mediaType={showQuestion.mediaType} mediaUrl={showQuestion.mediaUrl} autoPlay />
-
           {/* Clue text */}
           <div className="text-white text-center text-3xl md:text-5xl font-black max-w-4xl leading-tight"
                style={{ textShadow: '2px 2px 0 #000' }}>
-            {showQuestion.clue}
+            <ContentBlocks blocks={showQuestion.content} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
           </div>
 
-          <HintList hints={gameState.revealedHints ?? []} />
+          <HintList hints={gameState.revealedHints ?? []} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
 
           {/* Answer — shown when host clicks "Show Answer" */}
           {gameState.responseVisible && (
             <div className="mt-8 fade-up bg-black/60 border-2 border-jeopardy-gold rounded-xl px-8 py-4 text-center max-w-3xl">
               <div className="text-gray-400 text-lg mb-1 uppercase tracking-widest">Ответ</div>
               <div className="text-jeopardy-gold font-black text-3xl md:text-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
-                {showQuestion.response}
+                <ContentBlocks blocks={showQuestion.answer} />
               </div>
             </div>
           )}

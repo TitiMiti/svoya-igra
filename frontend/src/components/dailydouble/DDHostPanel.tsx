@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ContentBlocks from '../shared/ContentBlocks';
 import { socket } from '../../socket';
 import type { GameState, Question } from '@shared/types';
 import { SOCKET_EVENTS } from '@shared/socketEvents';
@@ -104,10 +105,10 @@ export default function DDHostPanel({
             </button>
           ) : (
             <>
-              <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed">{activeQ.clue}</div>
+              <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed"><ContentBlocks blocks={activeQ.content} /></div>
               <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
                 <div className="text-xs text-gray-500 uppercase mb-1">Ответ</div>
-                {activeQ.response}
+                <ContentBlocks blocks={activeQ.answer} />
               </div>
               <div className="flex gap-2">
                 <button className="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded" onClick={() => onAward(player.id, true)}>

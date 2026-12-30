@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { randomUUID as uuidv4 } from 'crypto';
 import type { Board, Round } from '../types.js';
+import { normalizeContent } from '../shared/content.js';
 
 const DATA_DIR = process.env.DATA_DIR ?? './data';
 const BOARDS_DIR = path.join(DATA_DIR, 'boards');
@@ -10,21 +11,35 @@ async function ensureDir() {
   await fs.mkdir(BOARDS_DIR, { recursive: true });
 }
 
+async function writeBoard(board: Board) {
+  const temporary = path.join(BOARDS_DIR, `.${board.id}.${uuidv4()}.tmp`);
+  try {
+    await fs.writeFile(temporary, JSON.stringify(board, null, 2), { mode: 0o600 });
+    await fs.rename(temporary, path.join(BOARDS_DIR, `${board.id}.json`));
+  } finally { await fs.unlink(temporary).catch(() => undefined); }
+}
+
 // Migrates a legacy single-round board (top-level categories/pointValues) into
 // the rounds[] shape. Idempotent — a board that already has rounds passes through.
 export function normalizeBoard(raw: any): Board {
-  if (Array.isArray(raw.rounds)) {
-    const { categories, pointValues, ...rest } = raw;
-    return rest as Board;
-  }
-  const round: Round = {
-    id: uuidv4(),
-    name: 'Jeopardy!',
-    categories: raw.categories ?? [],
+  const rounds: Round[] = Array.isArray(raw.rounds) ? raw.rounds : [{
+    id: `${raw.id ?? 'legacy'}-round`, name: 'Раунд', categories: raw.categories ?? [],
     pointValues: raw.pointValues ?? [200, 400, 600, 800, 1000],
-  };
+  }];
   const { categories, pointValues, ...rest } = raw;
-  return { ...rest, rounds: [round] } as Board;
+  return {
+    ...rest, schemaVersion: 2,
+    rounds: rounds.map(round => ({ ...round, categories: round.categories.map(category => ({
+      ...category, questions: category.questions.map(question => ({
+        id: question.id, value: question.value, isDailyDouble: question.isDailyDouble,
+        ...normalizeContent(question, question.id),
+      })),
+    })) })),
+    finalJeopardy: raw.finalJeopardy ? {
+      category: raw.finalJeopardy.category, timerSeconds: raw.finalJeopardy.timerSeconds,
+      ...normalizeContent(raw.finalJeopardy, 'final'),
+    } : undefined,
+  } as Board;
 }
 
 export function isRoundComplete(board: Board, answeredQuestions: string[], roundIndex: number): boolean {
@@ -66,19 +81,20 @@ export async function getBoard(id: string): Promise<Board | null> {
   }
 }
 
-export async function createBoard(data: Partial<Board> & { categories?: any; pointValues?: any }): Promise<Board> {
+export async function createBoard(data: Record<string, any>): Promise<Board> {
   await ensureDir();
   const now = new Date().toISOString();
   const normalized = normalizeBoard({ ...data, id: undefined });
   const board: Board = {
+    schemaVersion: 2,
     id: uuidv4(),
     name: data.name ?? 'New Board',
     rounds: normalized.rounds?.length ? normalized.rounds : [{ id: uuidv4(), name: 'Jeopardy!', categories: [], pointValues: [200, 400, 600, 800, 1000] }],
     createdAt: now,
     updatedAt: now,
-    finalJeopardy: data.finalJeopardy,
+    finalJeopardy: normalized.finalJeopardy,
   };
-  await fs.writeFile(path.join(BOARDS_DIR, `${board.id}.json`), JSON.stringify(board, null, 2));
+  await writeBoard(board);
   return board;
 }
 
@@ -87,7 +103,7 @@ export async function updateBoard(id: string, data: Partial<Board> & { categorie
   if (!existing) return null;
   const merged = normalizeBoard({ ...existing, ...data, id });
   const updated: Board = { ...merged, id, updatedAt: new Date().toISOString() };
-  await fs.writeFile(path.join(BOARDS_DIR, `${id}.json`), JSON.stringify(updated, null, 2));
+  await writeBoard(updated);
   return updated;
 }
 

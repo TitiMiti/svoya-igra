@@ -3,14 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import type { Board, Category, Question, FinalJeopardyBoard, Round } from '@shared/types';
 import FinalJeopardyEditor from '../components/final/FinalJeopardyEditor';
 import { hostFetch } from '../lib/hostAuth';
-import { MEDIA_ACCEPT, prepareMediaUpload } from '../utils/media';
-import QuestionMedia from '../components/shared/QuestionMedia';
+import ContentBlockEditor from '../components/shared/ContentBlockEditor';
 import HintEditor from '../components/shared/HintEditor';
 
 const API = '/api';
 
 function newQuestion(value: number): Question {
-  return { id: crypto.randomUUID(), value, clue: '', response: '' };
+  return { id: crypto.randomUUID(), value, content: [], answer: [], hints: [] };
 }
 function newCategory(pointValues: number[]): Category {
   return { id: crypto.randomUUID(), name: '', questions: pointValues.map(newQuestion) };
@@ -297,7 +296,7 @@ export default function Editor() {
                   {round.categories.map((cat, ci) => {
                     const q = cat.questions[qi];
                     if (!q) return <td key={ci} />;
-                    const hasContent = q.clue || q.response || q.mediaUrl;
+                    const hasContent = q.content.length || q.answer.length;
                     return (
                       <td key={cat.id} className="p-1">
                         <button
@@ -310,9 +309,9 @@ export default function Editor() {
                           {q.isDailyDouble && (
                             <span className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-1 rounded">Ставка</span>
                           )}
-                          {q.mediaType && (
+                          {q.content.some(block => block.type !== 'text') && (
                             <span className="absolute bottom-1 right-1 text-xs">
-                              {q.mediaType === 'image' ? '🖼' : q.mediaType === 'video' ? '🎬' : q.mediaType === 'audio' ? '🔊' : '▶'}
+                              Медиа
                             </span>
                           )}
                         </button>
@@ -356,24 +355,6 @@ function QuestionEditor({
   onChange: (u: Partial<Question>) => void;
   onClose: () => void;
 }) {
-  const [uploading, setUploading] = useState(false);
-
-  async function handleFileUpload(file: File) {
-    setUploading(true);
-    try {
-      const form = new FormData();
-      form.append('file', prepareMediaUpload(file));
-      const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Не удалось загрузить файл');
-      onChange({ mediaType: data.mediaType, mediaUrl: data.url });
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Не удалось загрузить файл');
-    } finally {
-      setUploading(false);
-    }
-  }
-
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-900 border-2 border-jeopardy-gold rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -383,70 +364,9 @@ function QuestionEditor({
         </div>
 
         <div className="p-4 space-y-4">
-          {/* Clue */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Вопрос (виден игрокам)</label>
-            <textarea
-              className="input-field h-24 resize-none"
-              placeholder="Текст вопроса на общем табло..."
-              value={question.clue}
-              onChange={e => onChange({ clue: e.target.value })}
-            />
-          </div>
-
-          {/* Response */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Правильный ответ</label>
-            <input
-              className="input-field"
-              placeholder="Ответ..."
-              value={question.response}
-              onChange={e => onChange({ response: e.target.value })}
-            />
-          </div>
-
-          {/* Media */}
-          <HintEditor hints={question.hints ?? []} onChange={hints => onChange({ hints })} />
-
-          <div>
-            <label className="block text-sm text-gray-400 mb-2">Медиа (необязательно)</label>
-            <div className="flex gap-2 mb-3 flex-wrap">
-              <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
-                {uploading ? 'Загрузка...' : '📁 Фото / видео / аудио'}
-                <input
-                  type="file"
-                  className="hidden"
-                  accept={MEDIA_ACCEPT}
-                  disabled={uploading}
-                  onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
-                />
-              </label>
-              <button
-                className="btn-ghost text-sm py-1 px-3"
-                onClick={() => onChange({ mediaType: 'youtube', mediaUrl: '' })}
-              >▶ Ссылка YouTube</button>
-              {question.mediaUrl && (
-                <button
-                  className="btn-danger text-sm py-1 px-3"
-                  onClick={() => onChange({ mediaType: undefined, mediaUrl: undefined })}
-                >Удалить медиа</button>
-              )}
-            </div>
-
-            {question.mediaType === 'youtube' && (
-              <input
-                className="input-field"
-                placeholder="https://www.youtube.com/watch?v=..."
-                value={question.mediaUrl ?? ''}
-                onChange={e => onChange({ mediaUrl: e.target.value })}
-              />
-            )}
-
-            {question.mediaType !== 'youtube' && <QuestionMedia mediaType={question.mediaType} mediaUrl={question.mediaUrl} />}
-            {question.mediaUrl && question.mediaType === 'youtube' && (
-              <div className="mt-2 text-sm text-gray-400">Видео YouTube появится на табло во время игры.</div>
-            )}
-          </div>
+          <ContentBlockEditor label="Вопрос" blocks={question.content} onChange={content => onChange({ content })} />
+          <ContentBlockEditor label="Ответ" blocks={question.answer} onChange={answer => onChange({ answer })} />
+          <HintEditor hints={question.hints} onChange={hints => onChange({ hints })} />
 
           {/* Daily Double */}
           <label className="flex items-center gap-3 cursor-pointer">

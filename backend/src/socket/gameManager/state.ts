@@ -26,9 +26,8 @@ export function refreshPublicQuestion(session: GameState) {
     (!session.dailyDouble || session.dailyDouble.stage === 'ready') && !session.finalJeopardy;
   session.revealedHints = visible ? (source.hints ?? []).slice(0, session.revealedHintCount) : [];
   session.activeQuestion = visible ? {
-    id: source.id, value: source.value, clue: source.clue,
-    response: session.responseVisible ? source.response : '',
-    mediaType: source.mediaType, mediaUrl: source.mediaUrl,
+    id: source.id, value: source.value, content: source.content,
+    answer: session.responseVisible ? source.answer : [],
     isDailyDouble: source.isDailyDouble,
     hints: [...session.revealedHints],
   } : null;

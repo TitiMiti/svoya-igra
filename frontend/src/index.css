@@ -171,6 +171,12 @@
 .retro-question .bg-black\/60 .text-jeopardy-gold { color: #000; text-shadow: none !important; }
 .retro-hint { border: 2px solid #000; background: #ddd; color: #000; padding: 8px 12px; }
 .retro-panel { border: 3px solid #000; background: #aaa; box-shadow: 6px 6px 0 #000; }
+.block-editor, .content-block-editor, .content-blocks { min-width: 0; max-width: 100%; }
+.content-blocks img, .content-blocks video { image-rendering: auto; max-width: 100%; }
+.content-blocks audio { min-width: 0; max-width: 100%; }
+.retro-question { justify-content: flex-start; }
+.retro-question > * { flex-shrink: 0; }
+.retro-final { align-items: center; justify-content: flex-start; }
 .retro-panel h1 { background: #0aa; color: #000; margin: -24px -24px 24px; padding: 16px 24px; border-bottom: 3px solid #000; }
 .retro-final { background: #aaa; border: 8px solid #000; color: #000; overflow-y: auto; }
 .retro-final [style*='text-shadow'] { text-shadow: none !important; }

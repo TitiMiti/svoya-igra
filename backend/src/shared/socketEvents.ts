@@ -71,6 +71,7 @@ export const SOCKET_EVENTS = {
   HOST_FJ_BEGIN_REVEAL: 'host:fj-begin-reveal',
   HOST_FJ_REVEAL_STEP: 'host:fj-reveal-step',
   HOST_FJ_SHOW_RESPONSE: 'host:fj-show-response',
+  HOST_FJ_REVEAL_HINT: 'host:fj-reveal-hint',
   HOST_FJ_JUDGE: 'host:fj-judge',
   HOST_FJ_SET_FOR_PLAYER: 'host:fj-set-for-player',
   HOST_FJ_NEXT: 'host:fj-next',

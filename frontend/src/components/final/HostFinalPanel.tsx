@@ -3,6 +3,8 @@ import { socket } from '../../socket';
 import type { Board, GameState } from '@shared/types';
 import { SOCKET_EVENTS } from '@shared/socketEvents';
 import { useCountdown } from './useCountdown';
+import ContentBlocks from '../shared/ContentBlocks';
+import QuestionHints from '../host/QuestionHints';
 
 interface HostState {
   wagers: Record<string, number>;
@@ -44,9 +46,11 @@ export default function HostFinalPanel({ roomCode, gameState, board }: { roomCod
       {board.finalJeopardy && (
         <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
           <div className="text-xs text-gray-500 uppercase mb-1">Правильный ответ</div>
-          {board.finalJeopardy.response}
+          <ContentBlocks blocks={board.finalJeopardy.answer} playbackKey={fj.stage} />
         </div>
       )}
+
+      {board.finalJeopardy && ['clue', 'answering'].includes(fj.stage) && <QuestionHints isFinal roomCode={roomCode} questionId="final" hints={board.finalJeopardy.hints} revealedHintCount={fj.revealedHintCount} />}
 
       {fj.stage === 'answering' && remainingMs != null && (
         <div className="text-center text-3xl font-black text-jeopardy-gold tabular-nums">

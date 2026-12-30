@@ -7,6 +7,8 @@ import { useCountdown } from './useCountdown';
 import Leaderboard from '../shared/Leaderboard';
 import WagerInput from '../shared/WagerInput';
 import { formatMoney } from '../../utils/format';
+import ContentBlocks from '../shared/ContentBlocks';
+import HintList from '../shared/HintList';
 
 type Ack = { ok: boolean; error?: string };
 
@@ -93,7 +95,8 @@ export default function PlayerFinal({ gameState, myId }: { gameState: GameState;
       <div className="text-center max-w-sm">
         <h2 className="text-xl font-black text-jeopardy-gold mb-3">{fj.category}</h2>
         <p className="text-gray-400 mb-4">Приготовьтесь…</p>
-        <p className="text-white text-lg leading-relaxed">{fj.clue}</p>
+        <div className="text-white text-lg leading-relaxed"><ContentBlocks blocks={fj.content} playbackKey={fj.revealedHintCount} /></div>
+        <HintList hints={fj.revealedHints} playbackKey={fj.revealedHintCount} />
       </div>
     );
   }

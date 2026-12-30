@@ -5,6 +5,7 @@ import type { FinalPublicState, FinalJeopardyBoard, FinalContestant } from '../t
 import { onHost } from './hostAuth.js';
 import { SOCKET_EVENTS } from '../shared/socketEvents.js';
 import { LIMITS } from '../shared/limits.js';
+import { contentHasValue } from '../shared/content.js';
 
 // ── Secret, per-room Final Jeopardy state ──────────────────────────────────
 // Kept OUTSIDE GameState because a NodeJS.Timeout can't be serialized over
@@ -59,7 +60,7 @@ export async function startFinal(io: Server, roomCode: string): Promise<{ ok: bo
   if (!session) return { ok: false, error: 'Room not found' };
   const board = await boardStorage.getBoard(session.boardId);
   const fjBoard = board?.finalJeopardy;
-  if (!fjBoard || !fjBoard.category.trim() || !fjBoard.clue.trim()) {
+  if (!fjBoard || !fjBoard.category.trim() || !contentHasValue(fjBoard.content)) {
     return { ok: false, error: 'This board has no Final Jeopardy clue configured' };
   }
 
@@ -101,7 +102,7 @@ export async function startFinal(io: Server, roomCode: string): Promise<{ ok: bo
   const fj: FinalPublicState = {
     stage: 'intro',
     category: null,
-    clue: null,
+    content: [], answer: [], revealedHints: [], revealedHintCount: 0,
     deadline: null,
     serverNow: Date.now(),
     contestants,
@@ -109,7 +110,6 @@ export async function startFinal(io: Server, roomCode: string): Promise<{ ok: bo
     revealStep: 'name',
     currentReveal: null,
     revealed: {},
-    response: null,
   };
   setFj(roomCode, fj);
   broadcastState(io, roomCode);
@@ -188,9 +188,7 @@ export function revealClue(io: Server, roomCode: string, force: boolean): { ok: 
     c.hasWagered = true;
   }
   fj.stage = 'clue';
-  fj.clue = secret.board.clue;
-  fj.mediaType = secret.board.mediaType;
-  fj.mediaUrl = secret.board.mediaUrl;
+  fj.content = structuredClone(secret.board.content);
   fj.serverNow = Date.now();
   setFj(roomCode, fj);
   broadcastState(io, roomCode);
@@ -388,10 +386,22 @@ export function showResponse(io: Server, roomCode: string) {
   const secret = secrets.get(roomCode);
   if (!fj || !secret) return;
   fj.stage = 'response';
-  fj.response = secret.board.response;
+  fj.answer = structuredClone(secret.board.answer);
   setFj(roomCode, fj);
   broadcastState(io, roomCode);
   hostLog(io, roomCode, 'Correct response revealed');
+}
+
+export function revealFinalHint(io: Server, roomCode: string, expectedCount: number): { ok: boolean; error?: string } {
+  const fj = getFj(roomCode);
+  const secret = secrets.get(roomCode);
+  if (!fj || !secret || !['clue', 'answering'].includes(fj.stage)) return { ok: false, error: 'Финальный вопрос ещё не открыт' };
+  if (!Number.isInteger(expectedCount) || expectedCount < 0 || expectedCount !== fj.revealedHintCount) return { ok: false, error: 'Подсказка уже раскрыта' };
+  const hint = secret.board.hints[expectedCount];
+  if (!hint) return { ok: false, error: 'Подсказки закончились' };
+  fj.revealedHints.push(structuredClone(hint)); fj.revealedHintCount++;
+  setFj(roomCode, fj); broadcastState(io, roomCode);
+  return { ok: true };
 }
 
 export function showScoreboard(io: Server, roomCode: string) {
@@ -422,6 +432,9 @@ export function registerFinalHandlers(
   socket: Socket,
   socketPlayers: Map<string, { roomCode: string; playerId: string; playerName: string }>,
 ) {
+  onHost(socket, SOCKET_EVENTS.HOST_FJ_REVEAL_HINT, ({ roomCode, expectedCount }: { roomCode: string; expectedCount: number }, ack) => {
+    ack?.(revealFinalHint(io, roomCode, expectedCount));
+  });
   onHost(socket, SOCKET_EVENTS.HOST_FJ_START, async ({ roomCode }: { roomCode: string }) => {
     const res = await startFinal(io, roomCode);
     if (!res.ok) socket.emit('error', { message: res.error });

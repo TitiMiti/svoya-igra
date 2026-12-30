@@ -8,15 +8,21 @@
 // the frontend too.
 import type { BuzzSoundId } from './buzzSounds.js';
 
-export interface Question {
+export type ContentBlock =
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'image' | 'video' | 'audio' | 'youtube'; url: string; caption?: string };
+export type Content = ContentBlock[];
+
+export interface QuestionContent {
+  content: Content;
+  answer: Content;
+  hints: Content[];
+}
+
+export interface Question extends QuestionContent {
   id: string;
   value: number;
-  clue: string;
-  response: string;
-  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
-  mediaUrl?: string;
   isDailyDouble?: boolean;
-  hints?: string[];
 }
 
 export interface Category {
@@ -25,12 +31,8 @@ export interface Category {
   questions: Question[];
 }
 
-export interface FinalJeopardyBoard {
+export interface FinalJeopardyBoard extends QuestionContent {
   category: string;
-  clue: string;
-  response: string;
-  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
-  mediaUrl?: string;
   timerSeconds?: number;
 }
 
@@ -41,6 +43,7 @@ export interface Round {
   pointValues: number[];
 }
 export interface Board {
+  schemaVersion: 2;
   id: string;
   name: string;
   rounds: Round[];
@@ -88,9 +91,10 @@ export interface FinalRevealEntry {
 export interface FinalPublicState {
   stage: FinalStage;
   category: string | null;
-  clue: string | null;
-  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
-  mediaUrl?: string;
+  content: Content;
+  answer: Content;
+  revealedHints: Content[];
+  revealedHintCount: number;
   deadline: number | null;
   serverNow: number;
   contestants: FinalContestant[];
@@ -98,7 +102,6 @@ export interface FinalPublicState {
   revealStep: FinalRevealStep;
   currentReveal: { wager: number; answer: string } | null;
   revealed: Record<string, FinalRevealEntry>;
-  response: string | null;
 }
 
 export interface DailyDoubleState {
@@ -132,7 +135,7 @@ export interface GameState {
   // Only the visible question/answer and revealed hints belong in public state.
   activeQuestion: Question | null;
   revealedHintCount: number;
-  revealedHints: string[];
+  revealedHints: Content[];
   buzzerState: 'idle' | 'open' | 'locked';
   buzzedPlayerId: string | null;
   buzzedPlayerName: string | null;

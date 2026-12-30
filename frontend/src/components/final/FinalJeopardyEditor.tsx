@@ -1,159 +1,29 @@
 import { useState } from 'react';
 import type { FinalJeopardyBoard } from '@shared/types';
-import { hostFetch } from '../../lib/hostAuth';
-import { MEDIA_ACCEPT, prepareMediaUpload } from '../../utils/media';
-import QuestionMedia from '../shared/QuestionMedia';
+import { contentHasValue } from '@shared/content';
+import ContentBlockEditor from '../shared/ContentBlockEditor';
+import HintEditor from '../shared/HintEditor';
 
-export default function FinalJeopardyEditor({
-  finalJeopardy, onSave, onRemove, onClose,
-}: {
-  finalJeopardy?: FinalJeopardyBoard;
-  onSave: (fj: FinalJeopardyBoard) => void;
-  onRemove: () => void;
-  onClose: () => void;
+export default function FinalJeopardyEditor({ finalJeopardy, onSave, onRemove, onClose }: {
+  finalJeopardy?: FinalJeopardyBoard; onSave: (value: FinalJeopardyBoard) => void; onRemove: () => void; onClose: () => void;
 }) {
-  const [category, setCategory] = useState(finalJeopardy?.category ?? '');
-  const [clue, setClue] = useState(finalJeopardy?.clue ?? '');
-  const [response, setResponse] = useState(finalJeopardy?.response ?? '');
-  const [mediaType, setMediaType] = useState<FinalJeopardyBoard['mediaType']>(finalJeopardy?.mediaType);
-  const [mediaUrl, setMediaUrl] = useState(finalJeopardy?.mediaUrl ?? '');
-  const [timerSeconds, setTimerSeconds] = useState(finalJeopardy?.timerSeconds ?? 30);
-  const [uploading, setUploading] = useState(false);
-
-  async function handleFileUpload(file: File) {
-    setUploading(true);
-    try {
-      const form = new FormData();
-      form.append('file', prepareMediaUpload(file));
-      const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Не удалось загрузить файл');
-      setMediaType(data.mediaType);
-      setMediaUrl(data.url);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Не удалось загрузить файл');
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  function save() {
-    onSave({
-      category: category.trim(),
-      clue,
-      response,
-      mediaType,
-      mediaUrl: mediaUrl || undefined,
-      timerSeconds: Number(timerSeconds) || 30,
-    });
-    onClose();
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-900 border-2 border-jeopardy-gold rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b border-gray-700">
-          <h2 className="text-xl font-bold text-jeopardy-gold">Финальный вопрос</h2>
-          <button className="text-gray-400 hover:text-white text-2xl" onClick={onClose}>✕</button>
-        </div>
-
-        <div className="p-4 space-y-4">
-          {/* Category */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Тема</label>
-            <input
-              className="input-field"
-              placeholder="Например: СТОЛИЦЫ МИРА"
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-            />
-          </div>
-
-          {/* Clue */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Вопрос — виден игрокам</label>
-            <textarea
-              className="input-field h-24 resize-none"
-              placeholder="Текст финального вопроса…"
-              value={clue}
-              onChange={e => setClue(e.target.value)}
-            />
-          </div>
-
-          {/* Response */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Правильный ответ</label>
-            <input
-              className="input-field"
-              placeholder="Ответ…"
-              value={response}
-              onChange={e => setResponse(e.target.value)}
-            />
-          </div>
-
-          {/* Timer */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Время на ответ, секунды</label>
-            <input
-              type="number"
-              min={5}
-              max={300}
-              className="input-field w-32"
-              value={timerSeconds}
-              onChange={e => setTimerSeconds(Number(e.target.value))}
-            />
-          </div>
-
-          {/* Media */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-2">Медиа — необязательно</label>
-            <div className="flex gap-2 mb-3 flex-wrap">
-              <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
-                {uploading ? 'Загрузка…' : 'Фото / видео / аудио'}
-                <input
-                  type="file"
-                  className="hidden"
-                  accept={MEDIA_ACCEPT}
-                  disabled={uploading}
-                  onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
-                />
-              </label>
-              <button
-                className="btn-ghost text-sm py-1 px-3"
-                onClick={() => { setMediaType('youtube'); setMediaUrl(''); }}
-              >▶ Ссылка YouTube</button>
-              {mediaUrl && (
-                <button
-                  className="btn-danger text-sm py-1 px-3"
-                  onClick={() => { setMediaType(undefined); setMediaUrl(''); }}
-                >Удалить медиа</button>
-              )}
-            </div>
-
-            {mediaType === 'youtube' && (
-              <input
-                className="input-field"
-                placeholder="https://www.youtube.com/watch?v=..."
-                value={mediaUrl}
-                onChange={e => setMediaUrl(e.target.value)}
-              />
-            )}
-
-            {mediaType !== 'youtube' && <QuestionMedia mediaType={mediaType} mediaUrl={mediaUrl} />}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 p-4 border-t border-gray-700">
-          {finalJeopardy ? (
-            <button className="btn-danger text-sm" onClick={() => { onRemove(); onClose(); }}>Удалить финал</button>
-          ) : <div />}
-          <button
-            className="btn-primary"
-            disabled={!category.trim() || !clue.trim()}
-            onClick={save}
-          >Сохранить</button>
-        </div>
+  const [value, setValue] = useState<FinalJeopardyBoard>(finalJeopardy ?? { category: '', content: [], answer: [], hints: [], timerSeconds: 30 });
+  return <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+    <div className="bg-gray-900 border-2 border-jeopardy-gold w-full max-w-2xl max-h-[90vh] overflow-y-auto min-w-0">
+      <div className="flex items-center justify-between p-4 border-b border-black">
+        <h2 className="text-xl">Финальный вопрос</h2><button aria-label="Закрыть финальный редактор" onClick={onClose}>✕</button>
+      </div>
+      <div className="p-4 space-y-5">
+        <label className="block">Тема<input aria-label="Тема финала" className="input-field" value={value.category} onChange={event => setValue({ ...value, category: event.target.value })} /></label>
+        <ContentBlockEditor label="Вопрос" blocks={value.content} onChange={content => setValue({ ...value, content })} />
+        <ContentBlockEditor label="Ответ" blocks={value.answer} onChange={answer => setValue({ ...value, answer })} />
+        <HintEditor hints={value.hints} onChange={hints => setValue({ ...value, hints })} />
+        <label className="block">Время на ответ, секунды<input aria-label="Время на ответ, секунды" type="number" min="5" max="300" className="input-field w-32 block" value={value.timerSeconds ?? 30} onChange={event => setValue({ ...value, timerSeconds: Number(event.target.value) })} /></label>
+      </div>
+      <div className="flex flex-wrap gap-3 justify-between p-4 border-t border-black">
+        {finalJeopardy && <button className="btn-danger" onClick={() => { onRemove(); onClose(); }}>Удалить финал</button>}
+        <button className="btn-primary" disabled={!value.category.trim() || !contentHasValue(value.content)} onClick={() => { onSave(value); onClose(); }}>Сохранить финал</button>
       </div>
     </div>
-  );
+  </div>;
 }

@@ -1,5 +1,6 @@
 import type { BuzzEntry, Player, Question } from '@shared/types';
 import { PERMANENT_LOCKOUT } from '@shared/types';
+import ContentBlocks from '../shared/ContentBlocks';
 
 export default function ActiveQuestionPanel({
   activeQ,
@@ -42,12 +43,12 @@ export default function ActiveQuestionPanel({
     <div className="space-y-3">
       <div className="text-jeopardy-gold font-black text-xl">{activeQ.value} очков</div>
 
-      <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed">{activeQ.clue}</div>
+      <div className="bg-gray-800 rounded p-3 text-sm text-white leading-relaxed"><ContentBlocks blocks={activeQ.content} playbackKey={`${activeQ.id}:${responseVisible}`} /></div>
 
       {/* Answer always visible to host */}
       <div className="bg-green-950 border border-green-700 rounded p-3 text-sm text-green-300">
         <div className="text-xs text-gray-500 uppercase mb-1">Ответ</div>
-        {activeQ.response}
+        <ContentBlocks blocks={activeQ.answer} playbackKey={activeQ.id} />
       </div>
 
       {/* Show on board button — only relevant until revealed */}

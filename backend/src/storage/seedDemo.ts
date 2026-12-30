@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { normalizeBoard } from './boardStorage.js';
 
 // First-run material is original and deliberately contains no music or remote assets.
 export async function seedDemoBoard() {
@@ -78,5 +79,9 @@ export async function seedDemoBoard() {
       ] },
     ] }],
   };
-  await fs.writeFile(path.join(boards, `${board.id}.json`), JSON.stringify(board, null, 2));
+  const canonical = normalizeBoard(board);
+  // Show that answers and hints can contain the very same media as questions.
+  canonical.rounds[0].categories[1].questions[0].answer.push({ id: 'demo-answer-image', type: 'image', url: '/media/demo-circle.png', caption: 'Круг — без углов' });
+  canonical.rounds[0].categories[2].questions[0].hints[0].push({ id: 'demo-hint-audio', type: 'audio', url: '/media/demo-noise.wav' });
+  await fs.writeFile(path.join(boards, `${board.id}.json`), JSON.stringify(canonical, null, 2));
 }
