@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type MouseEvent, type KeyboardEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { socket } from '../socket';
 import { useGameStore } from '../store/gameStore';
@@ -138,6 +138,20 @@ export default function Buzzer() {
     if (phase !== 'open' && phase !== 'armed') return;
     socket.emit(SOCKET_EVENTS.BUZZ);
     if (phase === 'open') setPhase('waiting');
+  }
+
+  // Pointer presses fire immediately. Their subsequent compatibility click
+  // must not send a second buzz; detail=0 retains keyboard/assistive clicks.
+  function pointerBuzz(event: PointerEvent<HTMLButtonElement>) {
+    if (event.isPrimary && event.button === 0) buzz();
+  }
+
+  function clickBuzz(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0) buzz();
+  }
+
+  function preventKeyRepeat(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
   }
 
   function startEditName() {
@@ -286,8 +300,9 @@ export default function Buzzer() {
           <button
             className="retro-buzzer-pad w-48 h-48 rounded-full bg-gray-800 border-8 border-gray-600 flex items-center justify-center mx-auto cursor-pointer"
             style={{ fontSize: '1.25rem', fontWeight: 900, color: '#6b7280', touchAction: 'manipulation' }}
-            onClick={buzz}
-            onTouchStart={e => { e.preventDefault(); buzz(); }}
+            onPointerDown={pointerBuzz}
+            onClick={clickBuzz}
+            onKeyDown={preventKeyRepeat}
           >
             Ждите…
           </button>
@@ -314,8 +329,9 @@ export default function Buzzer() {
           <button
             className="retro-buzzer-pad w-56 h-56 rounded-full border-8 border-jeopardy-gold bg-jeopardy-blue flex items-center justify-center mx-auto buzzer-active cursor-pointer"
             style={{ fontSize: '1.5rem', fontWeight: 900, color: '#FFD700', touchAction: 'manipulation' }}
-            onClick={buzz}
-            onTouchStart={e => { e.preventDefault(); buzz(); }}
+            onPointerDown={pointerBuzz}
+            onClick={clickBuzz}
+            onKeyDown={preventKeyRepeat}
           >
             ОТВЕТИТЬ!
           </button>
