@@ -11,6 +11,7 @@ export function publicBoard(board: Board): Board {
         id: category.id, name: category.name,
         questions: category.questions.map(question => ({
           id: question.id, value: question.value, content: [], answer: [], hints: [],
+          ...(question.kind !== undefined ? { kind: question.kind } : {}),
         })),
       })),
     })),

@@ -1,5 +1,6 @@
 import { LIMITS } from './shared/limits.js';
 import { isPortableMediaPath } from './portableArchive.js';
+import { isGeoPoint } from './shared/geo.js';
 
 const mediaTypes = ['image', 'video', 'audio', 'youtube'];
 interface ValidationOptions { portable?: boolean }
@@ -26,6 +27,12 @@ function validateBlocks(blocks: unknown, options: ValidationOptions): string | n
 }
 function validateQuestion(question: any, options: ValidationOptions): string | null {
   if (!question || typeof question !== 'object') return 'Invalid question';
+  if (question.kind !== undefined && !['standard', 'geo'].includes(question.kind)) return 'Неизвестный тип вопроса';
+  if (question.kind === 'geo') {
+    if (!isGeoPoint(question.geo?.target)) return 'Выберите правильную точку геовопроса: широта от −90 до 90, долгота от −180 до 180';
+    if (question.isDailyDouble) return 'Геовопрос нельзя совместить с котом в мешке';
+    if (!Number.isSafeInteger(question.value) || question.value <= 0) return 'Цена геовопроса должна быть положительным целым числом';
+  } else if (question.geo !== undefined) return 'Координаты geo допустимы только у геовопроса';
   for (const name of ['content', 'answer']) if (question[name] !== undefined) {
     const error = validateBlocks(question[name], options); if (error) return error;
   }
@@ -57,5 +64,6 @@ export function validateQuestionMedia(data: unknown, options: ValidationOptions 
       for (const question of category.questions) { const error = validateQuestion(question, options); if (error) return error; }
     }
   }
+  if (raw.finalJeopardy?.kind === 'geo' || raw.finalJeopardy?.geo !== undefined) return 'Геовопрос доступен в обычных раундах, но не в финале';
   return raw.finalJeopardy ? validateQuestion(raw.finalJeopardy, options) : null;
 }

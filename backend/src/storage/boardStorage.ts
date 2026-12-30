@@ -32,6 +32,8 @@ export function normalizeBoard(raw: any): Board {
     rounds: rounds.map(round => ({ ...round, categories: round.categories.map(category => ({
       ...category, questions: category.questions.map(question => ({
         id: question.id, value: question.value, isDailyDouble: question.isDailyDouble,
+        ...(question.kind !== undefined ? { kind: question.kind } : {}),
+        ...(question.geo !== undefined ? { geo: { target: { lat: question.geo?.target?.lat, lng: question.geo?.target?.lng } } } : {}),
         ...normalizeContent(question, question.id),
       })),
     })) })),
