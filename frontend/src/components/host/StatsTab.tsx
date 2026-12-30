@@ -20,18 +20,18 @@ export default function StatsTab({
 }) {
   return (
     <div className="space-y-4">
-      {playerStats.length === 0 && <p className="text-gray-600 text-sm">No players yet.</p>}
+      {playerStats.length === 0 && <p className="text-gray-600 text-sm">Ждём игроков.</p>}
 
       {/* Leaderboard */}
       {playerStats.length > 0 && (
         <div>
-          <div className="text-xs font-bold text-gray-400 uppercase mb-2">Leaderboard</div>
+          <div className="text-xs font-bold text-gray-400 uppercase mb-2">Текущий счёт</div>
           {playerStats.map((p, i) => (
             <div key={p.id} className="flex items-center gap-2 py-2 border-b border-gray-800">
               <span className="text-gray-500 text-xs w-4 text-right">{i + 1}</span>
               <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: p.color }} />
               <span className="flex-1 text-sm font-bold truncate">{p.name}</span>
-              <span className="font-black text-sm" style={{ color: p.score < 0 ? '#ef4444' : '#FFD700' }}>
+              <span className="font-black text-sm" style={{ color: p.score < 0 ? '#aa0000' : '#0000aa' }}>
                 {formatMoney(p.score)}
               </span>
             </div>
@@ -42,7 +42,7 @@ export default function StatsTab({
       {/* Per-player breakdown */}
       {playerStats.length > 0 && (
         <div>
-          <div className="text-xs font-bold text-gray-400 uppercase mb-2">Answer Breakdown</div>
+          <div className="text-xs font-bold text-gray-400 uppercase mb-2">Ответы игроков</div>
           <div className="space-y-2">
             {playerStats.map(p => (
               <div key={p.id} className="bg-gray-800 rounded p-3">
@@ -53,19 +53,19 @@ export default function StatsTab({
                 <div className="grid grid-cols-4 gap-1 text-center text-xs">
                   <div className="bg-gray-700 rounded py-1">
                     <div className="text-green-400 font-black text-base">{p.correct}</div>
-                    <div className="text-gray-400">Correct</div>
+                    <div className="text-gray-400">Верно</div>
                   </div>
                   <div className="bg-gray-700 rounded py-1">
                     <div className="text-red-400 font-black text-base">{p.wrong}</div>
-                    <div className="text-gray-400">Wrong</div>
+                    <div className="text-gray-400">Ошибка</div>
                   </div>
                   <div className="bg-gray-700 rounded py-1">
                     <div className="text-orange-300 font-black text-base">{p.buzzes}</div>
-                    <div className="text-gray-400">Buzzes</div>
+                    <div className="text-gray-400">Нажатия</div>
                   </div>
                   <div className="bg-gray-700 rounded py-1">
                     <div className="text-red-300 font-black text-base">{p.earlyBuzzes}</div>
-                    <div className="text-gray-400">Early</div>
+                    <div className="text-gray-400">Рано</div>
                   </div>
                 </div>
               </div>
@@ -76,23 +76,23 @@ export default function StatsTab({
 
       {/* Game summary */}
       <div>
-        <div className="text-xs font-bold text-gray-400 uppercase mb-2">Game Summary</div>
+        <div className="text-xs font-bold text-gray-400 uppercase mb-2">Ход игры</div>
         <div className="grid grid-cols-2 gap-2 text-center text-xs">
           <div className="bg-gray-800 rounded p-2">
             <div className="text-white font-black text-base">{answeredQuestionsCount}</div>
-            <div className="text-gray-400">Questions Closed</div>
+            <div className="text-gray-400">Сыграно вопросов</div>
           </div>
           <div className="bg-gray-800 rounded p-2">
             <div className="text-white font-black text-base">{gameLog.filter(e => e.type === 'correct').length}</div>
-            <div className="text-gray-400">Correct Answers</div>
+            <div className="text-gray-400">Верных ответов</div>
           </div>
           <div className="bg-gray-800 rounded p-2">
             <div className="text-white font-black text-base">{gameLog.filter(e => e.type === 'wrong').length}</div>
-            <div className="text-gray-400">Wrong Answers</div>
+            <div className="text-gray-400">Ошибок</div>
           </div>
           <div className="bg-gray-800 rounded p-2">
             <div className="text-white font-black text-base">{gameLog.filter(e => e.type === 'dd').length}</div>
-            <div className="text-gray-400">Daily Doubles</div>
+            <div className="text-gray-400">Вопросов со ставкой</div>
           </div>
         </div>
       </div>

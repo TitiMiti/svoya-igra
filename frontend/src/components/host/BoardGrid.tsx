@@ -20,7 +20,7 @@ export default function BoardGrid({
         {/* Category headers */}
         {round.categories.map(cat => (
           <div key={cat.id} className="bg-jeopardy-blue border-2 border-black text-jeopardy-gold font-black text-center p-2 text-xs uppercase">
-            {cat.name || 'CATEGORY'}
+            {cat.name || 'ТЕМА'}
           </div>
         ))}
         {/* Question cells */}
@@ -40,9 +40,9 @@ export default function BoardGrid({
                     isAnswered ? 'bg-gray-900 text-gray-700 cursor-not-allowed' :
                     'bg-jeopardy-blue text-jeopardy-gold hover:brightness-125'}`}
               >
-                {isAnswered ? '—' : `$${pv}`}
+                {isAnswered ? '—' : pv}
                 {q.isDailyDouble && !isAnswered && (
-                  <span className="absolute top-1 right-1 bg-yellow-400 text-black text-[9px] font-black px-1 rounded leading-tight">DD</span>
+                  <span className="absolute top-1 right-1 bg-yellow-400 text-black text-[9px] font-black px-1 rounded leading-tight">СТАВКА</span>
                 )}
               </button>
             );

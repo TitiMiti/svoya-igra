@@ -50,4 +50,5 @@ backend/data/
 
 # Claude Code local config
 .claude/
+# Agent scratch files
 .context/

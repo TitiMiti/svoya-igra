@@ -1,16 +1,13 @@
 /**
- * Formats a score/money value as a signed dollar string, e.g. 500 -> "$500", -500 -> "-$500".
+ * Scores and wagers are expressed in points, without a currency symbol.
  */
 export function formatMoney(n: number): string {
-  return n < 0 ? `-$${Math.abs(n)}` : `$${n}`;
+  return String(n);
 }
 
 /**
- * Formats a score change/delta as a signed dollar string, including an explicit "+" for
- * positive values and "$0" for zero, e.g. 500 -> "+$500", -500 -> "-$500", 0 -> "$0".
+ * Formats a score delta with an explicit plus sign for positive values.
  */
 export function formatMoneyChange(n: number): string {
-  if (n > 0) return `+$${n}`;
-  if (n < 0) return `-$${Math.abs(n)}`;
-  return '$0';
+  return n > 0 ? `+${n}` : String(n);
 }

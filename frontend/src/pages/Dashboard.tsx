@@ -36,7 +36,7 @@ export default function Dashboard() {
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    if (!confirm(`Удалить «${name}»? Восстановить пакет будет нельзя.`)) return;
     await hostFetch(`${API}/boards/${id}`, { method: 'DELETE' });
     setBoards(prev => prev.filter(b => b.id !== id));
   }
@@ -68,21 +68,21 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-jeopardy-dark p-6">
+    <div className="retro-dashboard min-h-screen bg-jeopardy-dark p-6">
       {/* Header */}
       <div className="max-w-5xl mx-auto">
-        <h1 className="text-5xl font-black text-center text-jeopardy-gold mb-2 tracking-widest" style={{ textShadow: '2px 2px 0 #000' }}>
-          JEOPARDY!
-        </h1>
-        <p className="text-center text-gray-400 mb-8">Game Night Host Dashboard</p>
+        <header className="retro-masthead">
+          <h1 className="text-5xl font-black text-center mb-2 tracking-widest">СВОЯ ИГРА</h1>
+          <p className="text-center">Выберите пакет вопросов</p>
+        </header>
 
         {/* Actions row */}
         <div className="flex gap-3 mb-8 justify-center flex-wrap">
           <button className="btn-primary text-lg px-6 py-3" onClick={() => setCreating(true)}>
-            + New Board
+            + Новый пакет
           </button>
           <button className="btn-ghost text-lg px-6 py-3" onClick={() => importRef.current?.click()}>
-            Import JSON
+            Загрузить JSON
           </button>
           <input ref={importRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
         </div>
@@ -91,18 +91,19 @@ export default function Dashboard() {
         {creating && (
           <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
             <div className="bg-gray-900 border-2 border-jeopardy-gold rounded-xl p-8 w-96">
-              <h2 className="text-2xl font-bold text-jeopardy-gold mb-4">New Board</h2>
+              <h2 className="text-2xl font-bold text-jeopardy-gold mb-4">Новый пакет</h2>
               <input
                 autoFocus
                 className="input-field mb-4"
-                placeholder="Board name (e.g. Game Night #3)"
+                placeholder="Название пакета"
+                aria-label="Название пакета"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') setCreating(false); }}
               />
               <div className="flex gap-3">
-                <button className="btn-primary flex-1" onClick={handleCreate}>Create & Edit</button>
-                <button className="btn-ghost flex-1" onClick={() => setCreating(false)}>Cancel</button>
+                <button className="btn-primary flex-1" onClick={handleCreate}>Создать</button>
+                <button className="btn-ghost flex-1" onClick={() => setCreating(false)}>Отмена</button>
               </div>
             </div>
           </div>
@@ -110,14 +111,16 @@ export default function Dashboard() {
 
         {/* Board list */}
         {loading ? (
-          <p className="text-center text-gray-400">Loading boards...</p>
+          <p className="text-center text-gray-400">Загрузка пакетов…</p>
         ) : boards.length === 0 ? (
-          <div className="text-center py-20">
-            <p className="text-gray-400 text-xl mb-4">No boards yet.</p>
-            <p className="text-gray-500">Create your first board to get started.</p>
+          <div className="retro-empty text-center py-20">
+            <p className="text-gray-400 text-xl mb-4">Пакетов пока нет</p>
+            <p className="text-gray-500">Создайте свой пакет или загрузите готовый JSON.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <section aria-label="Пакеты вопросов">
+          <div className="retro-section-label">Пакеты · {boards.length}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {boards.map(board => (
               <BoardCard
                 key={board.id}
@@ -129,7 +132,9 @@ export default function Dashboard() {
               />
             ))}
           </div>
+          </section>
         )}
+        <footer className="retro-footer"><span>СВОЯ ИГРА</span><span>Ведущий запускает игру · игроки отвечают с телефона</span></footer>
       </div>
     </div>
   );
@@ -144,19 +149,19 @@ function BoardCard({
   onExport: () => void;
   onDelete: () => void;
 }) {
-  const updated = new Date(board.updatedAt).toLocaleDateString();
+  const updated = new Date(board.updatedAt).toLocaleDateString('ru-RU');
   return (
-    <div className="bg-gray-900 border-2 border-jeopardy-blue rounded-xl p-5 flex flex-col gap-3 hover:border-jeopardy-gold transition-colors">
+    <div className="retro-board-card bg-gray-900 border-2 border-jeopardy-blue rounded-xl p-5 flex flex-col gap-3">
       <div>
         <h3 className="text-xl font-bold text-white truncate">{board.name}</h3>
-        <p className="text-gray-400 text-sm">Updated {updated}</p>
-        <p className="text-gray-500 text-xs mt-1">{board.roundCount} round{board.roundCount === 1 ? '' : 's'}{board.hasFinal ? ' · Final ✓' : ''}</p>
+        <p className="text-gray-400 text-sm">Изменён {updated}</p>
+        <p className="text-gray-500 text-xs mt-1">Раундов: {board.roundCount}{board.hasFinal ? ' · Финал ✓' : ''}</p>
       </div>
       <div className="flex gap-2 flex-wrap">
-        <button className="btn-primary text-sm py-1 px-3" onClick={onHost}>▶ Host</button>
-        <button className="btn-ghost text-sm py-1 px-3" onClick={onEdit}>✏ Edit</button>
-        <button className="btn-ghost text-sm py-1 px-3" onClick={onExport}>↓ Export</button>
-        <button className="btn-danger text-sm py-1 px-3" onClick={onDelete}>✕</button>
+        <button className="btn-primary text-sm py-1 px-3" onClick={onHost}>▶ Играть</button>
+        <button className="btn-ghost text-sm py-1 px-3" onClick={onEdit}>Править</button>
+        <button className="btn-ghost text-sm py-1 px-3" onClick={onExport}>↓ JSON</button>
+        <button className="btn-danger text-sm py-1 px-3" aria-label={`Удалить пакет «${board.name}»`} onClick={onDelete}>✕</button>
       </div>
     </div>
   );

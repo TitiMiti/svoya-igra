@@ -36,15 +36,16 @@ export default function PlayersTab({
       <div className="flex gap-2">
         <input
           className="input-field text-sm flex-1"
-          placeholder="Player name..."
+          placeholder="Имя игрока"
+          aria-label="Имя нового игрока"
           value={addPlayerName}
           onChange={e => onAddPlayerNameChange(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && onAddPlayer()}
         />
-        <button className="btn-primary text-sm py-1 px-3" onClick={onAddPlayer}>+</button>
+        <button className="btn-primary text-sm py-1 px-3" aria-label="Добавить игрока" onClick={onAddPlayer}>+</button>
       </div>
       {players.length === 0 && (
-        <p className="text-gray-600 text-sm">No players. Add some above or share the buzzer URL.</p>
+        <p className="text-gray-600 text-sm">Добавьте игроков или отправьте им ссылку на кнопку.</p>
       )}
       {players.map(player => (
         <div key={player.id} className="bg-gray-800 rounded-lg p-3 flex flex-col gap-2">
@@ -62,7 +63,7 @@ export default function PlayersTab({
                       onKeyDown={e => { if (e.key === 'Enter') onSaveRename(player.id); if (e.key === 'Escape') onCancelRename(); }}
                       maxLength={LIMITS.PLAYER_NAME_MAX}
                     />
-                    <button className="text-xs bg-jeopardy-gold text-jeopardy-dark font-bold px-2 py-1 rounded" onClick={() => onSaveRename(player.id)}>Save</button>
+                    <button className="text-xs bg-jeopardy-gold text-jeopardy-dark font-bold px-2 py-1 rounded" onClick={() => onSaveRename(player.id)}>ОК</button>
                     <button className="text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded" onClick={onCancelRename}>✕</button>
                   </div>
                   {renameError && <p className="text-red-400 text-xs">{renameError}</p>}
@@ -72,12 +73,12 @@ export default function PlayersTab({
                   <span className="font-bold text-sm truncate">{player.name}</span>
                   <button
                     className="text-gray-500 hover:text-gray-300 text-xs flex-shrink-0"
-                    title="Rename player"
+                    title="Переименовать игрока"
                     onClick={() => onStartRename(player)}
                   >✎</button>
                 </div>
               )}
-              <div className="font-black" style={{ color: player.score < 0 ? '#ef4444' : '#FFD700' }}>
+              <div className="font-black" style={{ color: player.score < 0 ? '#aa0000' : '#0000aa' }}>
                 {formatMoney(player.score)}
               </div>
             </div>

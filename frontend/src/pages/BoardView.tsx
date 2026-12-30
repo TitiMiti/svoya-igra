@@ -87,8 +87,8 @@ export default function BoardView() {
     return (
       <div className="min-h-screen bg-jeopardy-dark flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-4xl font-black text-jeopardy-gold mb-4">Room Closed</h1>
-          <p className="text-gray-400">The host ended this game session.</p>
+          <h1 className="text-4xl font-black text-jeopardy-gold mb-4">Комната закрыта</h1>
+          <p className="text-gray-400">Ведущий завершил игру.</p>
         </div>
       </div>
     );
@@ -98,8 +98,8 @@ export default function BoardView() {
     return (
       <div className="min-h-screen bg-jeopardy-dark flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-4xl font-black text-jeopardy-gold mb-4">Connecting...</h1>
-          <p className="text-gray-400">Room: {roomCode}</p>
+          <h1 className="text-4xl font-black text-jeopardy-gold mb-4">Подключение…</h1>
+          <p className="text-gray-400">Комната: {roomCode}</p>
         </div>
       </div>
     );
@@ -107,7 +107,7 @@ export default function BoardView() {
 
   if (gameState.phase === 'finished') {
     return (
-      <div className="min-h-screen bg-jeopardy-dark flex items-center justify-center py-12" style={{ fontFamily: 'Arial Black, Impact, sans-serif' }}>
+      <div className="min-h-screen bg-jeopardy-dark flex items-center justify-center py-12">
         <Leaderboard gameState={gameState} />
       </div>
     );
@@ -122,7 +122,8 @@ export default function BoardView() {
   );
 
   return (
-    <div className="min-h-screen bg-jeopardy-dark flex flex-col overflow-hidden" style={{ fontFamily: 'Arial Black, Impact, sans-serif' }}>
+    <div className="retro-board min-h-screen bg-jeopardy-dark flex flex-col overflow-hidden">
+      <header className="retro-board-title"><strong>СВОЯ ИГРА</strong><span>Раунд {gameState.currentRoundIndex + 1}{round.name ? ` · ${round.name}` : ''} · Комната {roomCode}</span></header>
 
       {/* Final Jeopardy takes over the whole screen once it starts */}
       {gameState.finalJeopardy && <FinalBoardScreen gameState={gameState} />}
@@ -130,10 +131,10 @@ export default function BoardView() {
       {/* Round splash — shown briefly when the host advances to a new round */}
       {roundSplash && !gameState.finalJeopardy && (
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-center"
-             style={{ background: 'linear-gradient(135deg, #060CE9 0%, #0A0A2E 100%)' }}>
+             style={{ background: '#0000aa' }}>
           <div className="text-jeopardy-gold font-black dd-reveal text-center"
-               style={{ fontSize: 'clamp(36px, 9vw, 110px)', textShadow: '4px 4px 0 #000, 0 0 40px rgba(255,215,0,0.5)', letterSpacing: '0.06em' }}>
-            {roundSplash.name ?? `Round ${roundSplash.index + 1}`}
+               style={{ fontSize: 'clamp(36px, 9vw, 110px)', color: '#55ffff', letterSpacing: '0.06em' }}>
+            {roundSplash.name ?? `Раунд ${roundSplash.index + 1}`}
           </div>
         </div>
       )}
@@ -142,16 +143,16 @@ export default function BoardView() {
       {!gameState.finalJeopardy && !roundSplash && roundComplete && !isLastRound && !gameState.activeQuestionId && (
         <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-jeopardy-dark/95">
           <div className="text-jeopardy-gold font-black text-4xl mb-4" style={{ textShadow: '2px 2px 0 #000' }}>
-            End of {round.name ?? 'Round'}
+            {round.name ? `«${round.name}» — раунд завершён` : 'Раунд завершён'}
           </div>
-          <p className="text-gray-400 text-xl animate-pulse">Waiting for the host to start the next round…</p>
+          <p className="text-gray-400 text-xl">Ждём следующий раунд…</p>
         </div>
       )}
       {/* Buzz winner overlay */}
       {buzzWinner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
           <div className="bg-jeopardy-blue border-8 border-jeopardy-gold rounded-2xl px-16 py-10 text-center flip-in">
-            <div className="text-3xl text-gray-300 mb-2">BUZZED IN</div>
+            <div className="text-3xl text-white mb-2">ОТВЕЧАЕТ</div>
             <div className="text-6xl font-black text-jeopardy-gold" style={{ textShadow: '3px 3px 0 #000' }}>
               {buzzWinner.playerName}
             </div>
@@ -162,28 +163,28 @@ export default function BoardView() {
       {/* Daily Double splash — shown instead of clue until host reveals */}
       {isDDSplash && (
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-center"
-             style={{ background: 'linear-gradient(135deg, #060CE9 0%, #0A0A2E 100%)' }}>
+             style={{ background: '#0000aa' }}>
           <div className="text-jeopardy-gold font-black dd-reveal"
-               style={{ fontSize: 'clamp(48px, 12vw, 140px)', textShadow: '4px 4px 0 #000, 0 0 40px rgba(255,215,0,0.5)', letterSpacing: '0.08em' }}>
-            DAILY
+               style={{ fontSize: 'clamp(48px, 12vw, 140px)', color: '#55ffff', letterSpacing: '0.08em' }}>
+            ВОПРОС
           </div>
           <div className="text-jeopardy-gold font-black dd-reveal"
-               style={{ fontSize: 'clamp(48px, 12vw, 140px)', textShadow: '4px 4px 0 #000, 0 0 40px rgba(255,215,0,0.5)', letterSpacing: '0.08em', animationDelay: '0.15s' }}>
-            DOUBLE!
+               style={{ fontSize: 'clamp(48px, 12vw, 140px)', color: '#55ffff', letterSpacing: '0.08em' }}>
+            СО СТАВКОЙ
           </div>
           <div className="mt-8 text-white text-xl font-bold opacity-60 animate-pulse">
-            ${showQuestion?.value}
+            {showQuestion?.value} очков
           </div>
         </div>
       )}
 
       {/* Question overlay — shown after DD reveal or immediately for regular questions */}
       {showQuestion && !isDDSplash && (
-        <div className="fixed inset-0 bg-jeopardy-blue z-40 flex flex-col items-center justify-center p-8 flip-in">
+        <div className="retro-question fixed inset-0 z-40 flex flex-col items-center justify-center p-8">
           <div className="text-jeopardy-gold font-black text-2xl mb-4 tracking-widest">
-            ${showQuestion.value}
+            {showQuestion.value} очков
             {showQuestion.isDailyDouble && (
-              <span className="ml-4 bg-yellow-400 text-black px-3 py-1 rounded text-xl">DAILY DOUBLE!</span>
+              <span className="ml-4 bg-yellow-400 text-black px-3 py-1 text-xl">ВОПРОС СО СТАВКОЙ</span>
             )}
           </div>
 
@@ -214,7 +215,7 @@ export default function BoardView() {
           {/* Answer — shown when host clicks "Show Answer" */}
           {gameState.responseVisible && (
             <div className="mt-8 fade-up bg-black/60 border-2 border-jeopardy-gold rounded-xl px-8 py-4 text-center max-w-3xl">
-              <div className="text-gray-400 text-lg mb-1 uppercase tracking-widest">Answer</div>
+              <div className="text-gray-400 text-lg mb-1 uppercase tracking-widest">Ответ</div>
               <div className="text-jeopardy-gold font-black text-3xl md:text-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
                 {showQuestion.response}
               </div>
@@ -224,7 +225,7 @@ export default function BoardView() {
           {/* Buzzer state indicator */}
           <div className="mt-6">
             {gameState.buzzerState === 'open' && (
-              <div className="text-green-400 text-2xl font-bold animate-pulse">🔔 BUZZERS OPEN</div>
+              <div className="text-green-400 text-2xl font-bold">МОЖНО ОТВЕЧАТЬ</div>
             )}
             {gameState.buzzerState === 'locked' && gameState.buzzedPlayerName && (
               <div className="text-jeopardy-gold text-2xl font-bold">
@@ -236,7 +237,7 @@ export default function BoardView() {
           {/* Buzz order panel */}
           {gameState?.buzzQueue && gameState.buzzQueue.length > 0 && (
             <div className="absolute bottom-4 right-4 bg-gray-900 bg-opacity-90 border border-gray-600 rounded-lg p-3 text-sm min-w-[160px]">
-              <div className="text-[10px] text-gray-500 uppercase mb-2">Buzz Order</div>
+              <div className="text-xs text-gray-500 uppercase mb-2">Порядок нажатий</div>
               {gameState.buzzQueue.map((entry, i) => (
                 <div
                   key={entry.playerId}
@@ -248,7 +249,7 @@ export default function BoardView() {
                 >
                   <span className="text-gray-500 w-4 text-xs">{i + 1}.</span>
                   <span className="flex-1 text-xs">{entry.playerName}</span>
-                  <span className="text-gray-500 text-xs tabular-nums">{entry.reactionMs}ms</span>
+                  <span className="text-gray-500 text-xs tabular-nums">{entry.reactionMs} мс</span>
                 </div>
               ))}
             </div>
@@ -257,7 +258,7 @@ export default function BoardView() {
       )}
 
       {/* Board grid */}
-      <div className="flex-1 grid" style={{
+      <div className="retro-grid flex-1 grid" style={{
         gridTemplateColumns: `repeat(${round.categories.length}, 1fr)`,
         gap: '4px',
         padding: '4px',
@@ -266,10 +267,10 @@ export default function BoardView() {
         {round.categories.map(cat => (
           <div
             key={cat.id}
-            className="bg-jeopardy-blue border-4 border-black text-jeopardy-gold font-black text-center flex items-center justify-center p-2"
+            className="retro-category bg-jeopardy-blue border-4 border-black text-jeopardy-gold font-black text-center flex items-center justify-center p-2"
             style={{ minHeight: '80px', fontSize: 'clamp(10px, 1.5vw, 20px)', textTransform: 'uppercase', textShadow: '1px 1px 0 #000' }}
           >
-            {cat.name || 'CATEGORY'}
+            {cat.name || 'ТЕМА'}
           </div>
         ))}
 
@@ -285,7 +286,7 @@ export default function BoardView() {
                   ${isAnswered ? 'bg-jeopardy-dark text-gray-800' : 'bg-jeopardy-blue text-jeopardy-gold'}`}
                 style={{ fontSize: 'clamp(18px, 3vw, 48px)', textShadow: isAnswered ? 'none' : '2px 2px 0 #000', minHeight: '60px' }}
               >
-                {isAnswered ? '' : `$${pv}`}
+                {isAnswered ? '' : pv}
               </div>
             );
           })
@@ -293,7 +294,7 @@ export default function BoardView() {
       </div>
 
       {/* Score bar */}
-      <div className="bg-black border-t-4 border-jeopardy-gold flex">
+      <div className="retro-scorebar border-t-4 border-jeopardy-gold flex">
         {gameState.players.map(player => (
           <div
             key={player.id}
@@ -302,15 +303,14 @@ export default function BoardView() {
           >
             <div className="text-white font-bold text-sm truncate px-2">{player.name}</div>
             <div
-              className="font-black text-xl"
-              style={{ color: player.score < 0 ? '#ef4444' : '#FFD700' }}
+              className={`retro-score font-black text-xl ${player.score < 0 ? 'retro-score-negative' : ''}`}
             >
               {formatMoney(player.score)}
             </div>
           </div>
         ))}
         {gameState.players.length === 0 && (
-          <div className="flex-1 text-center py-2 text-gray-600 text-sm">No players yet</div>
+          <div className="flex-1 text-center py-2 text-gray-600 text-sm">Ждём игроков</div>
         )}
       </div>
     </div>

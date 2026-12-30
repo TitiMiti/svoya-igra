@@ -20,10 +20,10 @@ export default function LogTab({
   return (
     <div className="space-y-1">
       <div className="flex justify-between items-center mb-2">
-        <span className="text-xs text-gray-500">{gameLog.length} events</span>
-        <button className="text-xs text-gray-500 hover:text-red-400" onClick={onClearLog}>Clear</button>
+        <span className="text-xs text-gray-500">Событий: {gameLog.length}</span>
+        <button className="text-xs text-gray-500 hover:text-red-400" onClick={onClearLog}>Очистить</button>
       </div>
-      {gameLog.length === 0 && <p className="text-gray-600 text-sm">No events yet.</p>}
+      {gameLog.length === 0 && <p className="text-gray-600 text-sm">Событий пока нет.</p>}
       {gameLog.map(entry => (
         <div key={entry.id} className="flex gap-2 text-xs py-1 border-b border-gray-800">
           <span className="text-gray-600 flex-shrink-0 tabular-nums">{entry.ts}</span>

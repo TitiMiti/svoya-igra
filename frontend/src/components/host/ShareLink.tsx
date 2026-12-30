@@ -14,7 +14,7 @@ export default function ShareLink({ label, url }: { label: string; url: string }
         <div className="text-xs text-gray-300 truncate font-mono">{url}</div>
       </div>
       <button className="text-xs btn-ghost py-1 px-2 flex-shrink-0" onClick={copy}>
-        {copied ? '✓' : 'Copy'}
+        {copied ? '✓' : 'Копировать'}
       </button>
     </div>
   );

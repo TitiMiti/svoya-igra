@@ -89,7 +89,7 @@ export default function Host() {
   }, [gameState?.activeQuestionId, board, gameState?.currentRoundIndex]);
 
   if (!board || !gameState || !roomCode) {
-    return <div className="flex items-center justify-center h-screen text-gray-400">Starting game session...</div>;
+    return <div className="flex items-center justify-center h-screen text-gray-400">Создаём игровую комнату…</div>;
   }
 
   const answered = new Set(gameState.answeredQuestions);
@@ -225,7 +225,7 @@ export default function Host() {
   }
 
   function endGame() {
-    if (!confirm('End the game and show the leaderboard?')) return;
+    if (!confirm('Завершить игру и показать результаты?')) return;
     socket.emit(SOCKET_EVENTS.HOST_END_GAME, { roomCode });
   }
 
@@ -234,7 +234,7 @@ export default function Host() {
   }
 
   function closeRoom() {
-    if (!confirm('Close this room? This ends the session for everyone and cannot be undone.')) return;
+    if (!confirm('Закрыть комнату и отключить всех игроков?')) return;
     socket.emit(SOCKET_EVENTS.HOST_END, { roomCode });
     navigate('/');
   }
@@ -255,13 +255,13 @@ export default function Host() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col text-white">
+    <div className="retro-host min-h-screen bg-gray-950 flex flex-col text-white">
       {/* Header */}
       <div className="bg-gray-900 border-b border-gray-700 px-4 py-3 flex items-center gap-4 flex-wrap">
-        <button onClick={closeRoom} className="text-gray-400 hover:text-white text-sm">Close Room</button>
+        <button onClick={closeRoom} className="btn-ghost text-sm">Закрыть комнату</button>
         <h1 className="text-xl font-black text-jeopardy-gold">{board.name}</h1>
         <div className="bg-gray-800 rounded px-3 py-1 text-sm">
-          Round {gameState.currentRoundIndex + 1} of {board.rounds.length}
+          Раунд {gameState.currentRoundIndex + 1} / {board.rounds.length}
           {round.name ? ` — ${round.name}` : ''}
         </div>
         <div className="ml-auto flex gap-3 items-center flex-wrap">
@@ -271,24 +271,24 @@ export default function Host() {
               disabled={!!gameState.activeQuestionId}
               onClick={nextRound}
             >
-              Next Round →
+              Следующий раунд →
             </button>
           )}
           <div className="bg-gray-800 rounded px-3 py-1 text-sm">
-            Room: <span className="text-jeopardy-gold font-black tracking-widest text-lg">{roomCode}</span>
+            Комната: <span className="text-jeopardy-gold font-black tracking-widest text-lg">{roomCode}</span>
           </div>
-          <a href={boardUrl} target="_blank" rel="noopener" className="btn-ghost text-sm py-1 px-3">📺 Board View</a>
+          <a href={boardUrl} target="_blank" rel="noopener" className="btn-ghost text-sm py-1 px-3">Табло ↗</a>
           <div className="bg-gray-800 rounded px-3 py-1 text-sm flex items-center gap-2">
-            <span className="text-gray-400">Lockout:</span>
+            <span className="text-gray-400">Штраф за раннее нажатие:</span>
             <select
               className="bg-gray-800 text-white text-sm"
               value={gameState.settings.lockoutMs}
               onChange={e => setLockout(Number(e.target.value))}
             >
-              <option value={0}>Off</option>
-              <option value={250}>250ms</option>
-              <option value={500}>500ms</option>
-              <option value={1000}>1000ms</option>
+              <option value={0}>Нет</option>
+              <option value={250}>250 мс</option>
+              <option value={500}>500 мс</option>
+              <option value={1000}>1000 мс</option>
             </select>
           </div>
           <div className="flex items-center gap-2 bg-gray-800 rounded px-3 py-1 text-sm">
@@ -299,7 +299,7 @@ export default function Host() {
                 onChange={e => socket.emit(SOCKET_EVENTS.HOST_SET_AUTO_LOCK, { roomCode, enabled: e.target.checked })}
                 className="accent-yellow-400"
               />
-              <span className="text-gray-400 text-xs">Auto-lock</span>
+              <span className="text-gray-400 text-xs">Таймер кнопок</span>
             </label>
             {gameState.settings.autoLockEnabled && (
               <>
@@ -314,12 +314,12 @@ export default function Host() {
                   }}
                   className="bg-gray-700 text-white text-xs w-10 rounded px-1 py-0.5 text-center"
                 />
-                <span className="text-gray-400 text-xs">s</span>
+                <span className="text-gray-400 text-xs">с</span>
               </>
             )}
           </div>
           {gameState.phase !== 'finished' && (
-            <button className="btn-danger text-sm py-1 px-3" onClick={endGame}>End Game</button>
+            <button className="btn-danger text-sm py-1 px-3" onClick={endGame}>Завершить игру</button>
           )}
         </div>
       </div>
@@ -327,10 +327,10 @@ export default function Host() {
       {/* Game-over banner */}
       {gameState.phase === 'finished' && (
         <div className="bg-jeopardy-gold text-jeopardy-dark px-4 py-2 flex items-center gap-4 flex-wrap font-bold">
-          <span>🏁 Game ended</span>
+          <span>Игра завершена</span>
           <div className="ml-auto flex gap-2">
-            <button className="bg-jeopardy-dark text-white text-sm py-1 px-3 rounded" onClick={resumeGame}>Resume</button>
-            <button className="bg-red-700 text-white text-sm py-1 px-3 rounded" onClick={closeRoom}>Close Room</button>
+            <button className="btn-ghost text-sm py-1 px-3" onClick={resumeGame}>Продолжить</button>
+            <button className="btn-danger text-sm py-1 px-3" onClick={closeRoom}>Закрыть комнату</button>
           </div>
         </div>
       )}
@@ -338,10 +338,10 @@ export default function Host() {
       {/* Prompt when the last round is complete and the board has Final Jeopardy */}
       {gameState.phase !== 'finished' && isLastRound && roundComplete && !gameState.activeQuestionId && board.finalJeopardy && !gameState.finalJeopardy && (
         <div className="bg-jeopardy-blue px-4 py-2 flex items-center gap-4 flex-wrap font-bold text-white">
-          <span>⚡ Last round complete — start Final Jeopardy or end the game.</span>
+          <span>Последний раунд завершён. Можно начать финал.</span>
           <div className="ml-auto flex gap-2">
-            <button className="bg-jeopardy-gold text-jeopardy-dark text-sm py-1 px-3 rounded" onClick={startFinalJeopardy}>Start Final Jeopardy</button>
-            <button className="bg-red-700 text-white text-sm py-1 px-3 rounded" onClick={endGame}>End Game</button>
+            <button className="btn-primary text-sm py-1 px-3" onClick={startFinalJeopardy}>Начать финал</button>
+            <button className="btn-danger text-sm py-1 px-3" onClick={endGame}>Завершить игру</button>
           </div>
         </div>
       )}
@@ -367,14 +367,14 @@ export default function Host() {
               className="mt-4 w-full bg-jeopardy-gold text-jeopardy-dark font-black py-3 rounded-lg hover:brightness-110 transition-all"
               onClick={startFinalJeopardy}
             >
-              ⚡ Start Final Jeopardy
+              Начать финал
             </button>
           )}
 
           {/* Share links */}
           <div className="mt-4 space-y-2">
-            <ShareLink label="Board view (project this)" url={boardUrl} />
-            <ShareLink label="Player buzzer (share with players)" url={buzzUrl} />
+            <ShareLink label="Табло — откройте на общем экране" url={boardUrl} />
+            <ShareLink label="Кнопка игрока — отправьте участникам" url={buzzUrl} />
           </div>
         </div>
 
@@ -383,7 +383,7 @@ export default function Host() {
 
           {/* Active question panel */}
           <div className="p-4 border-b border-gray-700 flex-shrink-0">
-            <h2 className="text-sm font-bold text-gray-400 uppercase mb-3">Active Question</h2>
+            <h2 className="text-sm font-bold text-gray-400 uppercase mb-3">Текущий вопрос</h2>
             {gameState.finalJeopardy ? (
               <HostFinalPanel roomCode={roomCode} gameState={gameState} board={board} />
             ) : activeQ?.isDailyDouble && gameState.dailyDouble ? (
@@ -415,7 +415,7 @@ export default function Host() {
                 onClose={closeQuestion}
               />
             ) : (
-              <p className="text-gray-500 text-sm">Click a question on the board to open it.</p>
+              <p className="text-gray-500 text-sm">Выберите стоимость вопроса на табло.</p>
             )}
           </div>
 
@@ -428,7 +428,7 @@ export default function Host() {
                 className={`flex-1 py-2 text-xs font-bold uppercase transition-colors
                   ${tab === t ? 'text-jeopardy-gold border-b-2 border-jeopardy-gold bg-gray-800' : 'text-gray-500 hover:text-gray-300'}`}
               >
-                {t === 'players' ? '👥 Players' : t === 'log' ? '📜 Log' : '📊 Stats'}
+                {t === 'players' ? 'Игроки' : t === 'log' ? 'Журнал' : 'Статистика'}
               </button>
             ))}
           </div>

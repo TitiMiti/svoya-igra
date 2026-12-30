@@ -5,13 +5,13 @@ export default {
     extend: {
       colors: {
         jeopardy: {
-          blue: '#060CE9',
-          gold: '#FFD700',
-          dark: '#0A0A2E',
+          blue: '#0000aa',
+          gold: '#55ffff',
+          dark: '#aaaaaa',
         },
       },
       fontFamily: {
-        swiss: ['"Swiss 721"', '"Arial Black"', 'Impact', 'sans-serif'],
+        swiss: ['"Tiny5"', '"Courier New"', 'monospace'],
       },
     },
   },
