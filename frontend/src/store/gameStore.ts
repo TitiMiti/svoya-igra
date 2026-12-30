@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createId } from '../utils/id';
 import type { GameState, Player } from '@shared/types';
 
 export interface LogEntry {
@@ -38,7 +39,7 @@ export const useGameStore = create<GameStore>((set) => ({
   setRoomCode: (roomCode) => set({ roomCode }),
   setConnected: (connected) => set({ connected }),
   addLog: (entry) => set(s => ({
-    gameLog: [{ ...entry, id: crypto.randomUUID(), ts: now() }, ...s.gameLog].slice(0, 200),
+    gameLog: [{ ...entry, id: createId(), ts: now() }, ...s.gameLog].slice(0, 200),
   })),
   clearLog: () => set({ gameLog: [] }),
 }));

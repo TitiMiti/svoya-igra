@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Content, ContentBlock } from '@shared/types';
+import { createId } from '../../utils/id';
 import { LIMITS } from '@shared/limits';
 import { hostFetch } from '../../lib/hostAuth';
 import { MEDIA_ACCEPT, prepareMediaUpload } from '../../utils/media';
@@ -26,25 +27,25 @@ export default function ContentBlockEditor({ label, blocks, onChange }: { label:
       if (!response.ok) throw new Error(result.error ?? 'Не удалось загрузить файл');
       if (!active.current) return;
       if (latest.current.length >= LIMITS.CONTENT_BLOCKS_MAX) throw new Error('В этом разделе уже слишком много блоков');
-      changed.current([...latest.current, { id: crypto.randomUUID(), type: result.mediaType, url: result.url }]);
+      changed.current([...latest.current, { id: createId(), type: result.mediaType, url: result.url }]);
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось загрузить файл'); }
     finally { setUploading(false); }
   }
   return <fieldset className="block-editor space-y-3 min-w-0" aria-label={label}>
     <legend className="font-bold text-xl">{label}</legend>
     <div className="flex gap-2 flex-wrap">
-      <button type="button" className="btn-ghost text-sm" disabled={blocks.length >= LIMITS.CONTENT_BLOCKS_MAX || uploading} onClick={() => onChange([...blocks, { id: crypto.randomUUID(), type: 'text', text: '' }])}>+ Текст</button>
+      <button type="button" className="btn-ghost text-sm" disabled={blocks.length >= LIMITS.CONTENT_BLOCKS_MAX || uploading} onClick={() => onChange([...blocks, { id: createId(), type: 'text', text: '' }])}>+ Текст</button>
       <label className="btn-ghost text-sm">+ Текст из файла<input aria-label={`Загрузить текст: ${label}`} type="file" accept="text/plain,.txt" className="hidden" disabled={uploading || blocks.length >= LIMITS.CONTENT_BLOCKS_MAX} onChange={async event => {
         const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
         if (file.size > LIMITS.CONTENT_TEXT_MAX * 4) { setError('Текстовый файл слишком большой'); return; }
         const text = await file.text();
         if (text.length > LIMITS.CONTENT_TEXT_MAX) { setError('Текстовый файл слишком большой'); return; }
-        if (active.current && latest.current.length < LIMITS.CONTENT_BLOCKS_MAX) changed.current([...latest.current, { id: crypto.randomUUID(), type: 'text', text }]);
+        if (active.current && latest.current.length < LIMITS.CONTENT_BLOCKS_MAX) changed.current([...latest.current, { id: createId(), type: 'text', text }]);
       }} /></label>
       <label className={`btn-ghost text-sm ${uploading ? 'opacity-50' : ''}`}>{uploading ? 'Загрузка…' : '+ Фото / видео / аудио'}
         <input aria-label={`Загрузить медиа: ${label}`} type="file" accept={MEDIA_ACCEPT} className="hidden" disabled={uploading || blocks.length >= LIMITS.CONTENT_BLOCKS_MAX} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ''; }} />
       </label>
-      <button type="button" className="btn-ghost text-sm" disabled={blocks.length >= LIMITS.CONTENT_BLOCKS_MAX || uploading} onClick={() => onChange([...blocks, { id: crypto.randomUUID(), type: 'youtube', url: '' }])}>+ YouTube</button>
+      <button type="button" className="btn-ghost text-sm" disabled={blocks.length >= LIMITS.CONTENT_BLOCKS_MAX || uploading} onClick={() => onChange([...blocks, { id: createId(), type: 'youtube', url: '' }])}>+ YouTube</button>
       <button type="button" className="btn-ghost text-sm" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Редактировать' : 'Предпросмотр'}</button>
     </div>
     {error && <p role="alert" className="text-red-700">{error}</p>}

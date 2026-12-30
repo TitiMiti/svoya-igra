@@ -29,6 +29,7 @@ export default function HostAccess({ children }: { children: ReactNode }) {
         {error && <p role="alert">{error}</p>}
         <button className="btn-primary w-full" disabled={checking}>{checking ? 'Проверяем…' : 'Войти'}</button>
         <p className="text-sm">Игрокам код не нужен — откройте ссылку комнаты, которую даст ведущий.</p>
+        <p className="text-sm text-gray-400">При локальном запуске путь к файлу host-access.txt с вашим кодом указан в терминале.</p>
       </form>
     </main>
   );

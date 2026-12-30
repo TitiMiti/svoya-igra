@@ -3,9 +3,12 @@
   "version": "1.0.2",
   "private": true,
   "scripts": {
-    "dev": "node scripts/dev.mjs",
+    "dev": "node scripts/local.mjs dev",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
-    "start": "npm start --prefix backend",
+    "start": "node scripts/local.mjs",
+    "docker": "node scripts/local.mjs docker",
+    "docker:stop": "node scripts/docker-stop.mjs",
+    "test:lan": "node --test scripts/tests/*.test.mjs",
     "install:all": "npm ci --prefix backend && npm ci --prefix frontend",
     "test:smoke": "node scripts/smoke.mjs"
   }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { Board, Category, Question, FinalJeopardyBoard, Round } from '@shared/types';
+import { createId } from '../utils/id';
 import FinalJeopardyEditor from '../components/final/FinalJeopardyEditor';
 import { hostFetch } from '../lib/hostAuth';
 import ContentBlockEditor from '../components/shared/ContentBlockEditor';
@@ -9,14 +10,14 @@ import HintEditor from '../components/shared/HintEditor';
 const API = '/api';
 
 function newQuestion(value: number): Question {
-  return { id: crypto.randomUUID(), value, content: [], answer: [], hints: [] };
+  return { id: createId(), value, content: [], answer: [], hints: [] };
 }
 function newCategory(pointValues: number[]): Category {
-  return { id: crypto.randomUUID(), name: '', questions: pointValues.map(newQuestion) };
+  return { id: createId(), name: '', questions: pointValues.map(newQuestion) };
 }
 function newRound(categoryCount: number, pointValues: number[], name?: string): Round {
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     name,
     categories: Array.from({ length: categoryCount }, () => newCategory(pointValues)),
     pointValues,
@@ -25,13 +26,13 @@ function newRound(categoryCount: number, pointValues: number[], name?: string): 
 function duplicateRound(round: Round, doubleValues: boolean): Round {
   const pointValues = doubleValues ? round.pointValues.map(v => v * 2) : [...round.pointValues];
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     name: round.name,
     pointValues,
     categories: round.categories.map(cat => ({
-      id: crypto.randomUUID(),
+      id: createId(),
       name: cat.name,
-      questions: cat.questions.map((q, i) => ({ ...q, id: crypto.randomUUID(), value: pointValues[i] ?? q.value })),
+      questions: cat.questions.map((q, i) => ({ ...q, id: createId(), value: pointValues[i] ?? q.value })),
     })),
   };
 }

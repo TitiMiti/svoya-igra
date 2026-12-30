@@ -47,6 +47,7 @@ coverage/
 
 # User data (boards and uploaded media — created at runtime)
 backend/data/
+host-access.txt
 
 # Claude Code local config
 .claude/

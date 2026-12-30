@@ -2,7 +2,7 @@ services:
   app:
     build: .
     ports:
-      - "127.0.0.1:3001:3001"
+      - "${LAN_BIND:-0.0.0.0}:${LAN_PORT:-3001}:3001"
     volumes:
       - svoya_igra_data:/app/data
     environment:
@@ -10,6 +10,7 @@ services:
       PORT: "3001"
       HOST: "0.0.0.0"
       HOST_PASSCODE: "${HOST_PASSCODE:?Set HOST_PASSCODE in your environment}"
+      SHARE_ORIGIN: "${SHARE_ORIGIN:?Use npm run docker or set the host LAN origin explicitly}"
       DATA_DIR: /app/data
     restart: unless-stopped
 

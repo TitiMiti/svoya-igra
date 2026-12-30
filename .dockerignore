@@ -6,3 +6,7 @@ frontend/dist
 .git
 .env*
 *.log
+.context
+backend/data
+data
+**/host-access.txt

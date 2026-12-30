@@ -17,6 +17,7 @@ import LogTab from '../components/host/LogTab';
 import StatsTab from '../components/host/StatsTab';
 import QuestionHints from '../components/host/QuestionHints';
 import { getStoredPasscode, hostFetch } from '../lib/hostAuth';
+import { roomLinks, shareOrigin } from '@shared/connection';
 
 const API = '/api';
 
@@ -35,6 +36,20 @@ export default function Host() {
   const [renameError, setRenameError] = useState('');
   const [tab, setTab] = useState<'players' | 'log' | 'stats'>('players');
   const [actionError, setActionError] = useState('');
+  const [linkOrigin, setLinkOrigin] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/connection').then(async response => {
+      if (!response.ok) throw new Error('Не удалось получить адрес для игроков. Обновите страницу.');
+      const connection = await response.json();
+      const origin = connection.shareOrigin === null ? window.location.origin : shareOrigin(connection.shareOrigin);
+      if (!origin) throw new Error('Не настроен адрес для игроков. Перезапустите локальную игру.');
+      if (active) setLinkOrigin(origin);
+    }).catch(error => { if (active) setLinkError(error.message); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     function onError({ message }: { message: string }) { setActionError(message); }
@@ -253,8 +268,7 @@ export default function Host() {
     socket.emit(SOCKET_EVENTS.HOST_END, { roomCode });
     navigate('/');
   }
-  const boardUrl = `${window.location.origin}/board/${roomCode}`;
-  const buzzUrl = `${window.location.origin}/buzz/${roomCode}`;
+  const links = linkOrigin ? roomLinks(linkOrigin, roomCode) : null;
 
   // Per-player stats come from the server (survives refresh, includes early buzzes)
   const playerStats = gameState.players.map(p => ({
@@ -292,7 +306,7 @@ export default function Host() {
           <div className="bg-gray-800 rounded px-3 py-1 text-sm">
             Комната: <span className="text-jeopardy-gold font-black tracking-widest text-lg">{roomCode}</span>
           </div>
-          <a href={boardUrl} target="_blank" rel="noopener" className="btn-ghost text-sm py-1 px-3">Табло ↗</a>
+          {links && <a href={links.board} target="_blank" rel="noopener" className="btn-ghost text-sm py-1 px-3">Табло ↗</a>}
           <div className="bg-gray-800 rounded px-3 py-1 text-sm flex items-center gap-2">
             <span className="text-gray-400">Штраф за раннее нажатие:</span>
             <select
@@ -397,8 +411,10 @@ export default function Host() {
 
           {/* Share links */}
           <div className="mt-4 space-y-2">
-            <ShareLink label="Табло — откройте на общем экране" url={boardUrl} />
-            <ShareLink label="Кнопка игрока — отправьте участникам" url={buzzUrl} />
+            {links ? <>
+              <ShareLink label="Табло — откройте на общем экране" url={links.board} />
+              <ShareLink label="Кнопка игрока — отправьте участникам" url={links.buzz} />
+            </> : <p role="status">{linkError || 'Готовим ссылки для игроков…'}</p>}
           </div>
         </div>
 

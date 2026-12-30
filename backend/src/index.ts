@@ -4,7 +4,6 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import path from 'path';
 import { existsSync } from 'fs';
-import { networkInterfaces } from 'os';
 import { fileURLToPath } from 'url';
 import boardsRouter from './routes/boards.js';
 import mediaRouter from './routes/media.js';
@@ -12,11 +11,18 @@ import { registerSocketHandlers } from './socket/socketHandler.js';
 import { CONTENT_TYPE_BY_EXT } from './mediaTypes.js';
 import { seedDemoBoard } from './storage/seedDemo.js';
 import { requireHostPasscode } from './middleware/requireHostPasscode.js';
+import { shareOrigin } from './shared/connection.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR ?? './data';
+if (!process.env.HOST_PASSCODE && !['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
+  throw new Error('LAN access requires HOST_PASSCODE; use npm start for automatic local setup');
+}
+const configuredOrigin = process.env.SHARE_ORIGIN || process.env.PUBLIC_ORIGIN;
+const connectionOrigin = shareOrigin(configuredOrigin);
+if (configuredOrigin && !connectionOrigin) throw new Error('SHARE_ORIGIN/PUBLIC_ORIGIN must be an http(s) origin without credentials, path or query');
 
 const app = express();
 const httpServer = createServer(app);
@@ -43,6 +49,12 @@ app.use('/media', express.static(mediaPath, {
 app.use('/api/boards', boardsRouter);
 app.use('/api/media', mediaRouter);
 app.get('/api/host/access', requireHostPasscode, (_req, res) => res.json({ ok: true }));
+// Origin is configured by the host-side launcher, never taken from Host or
+// X-Forwarded-Host headers, and contains no host credentials.
+app.get('/api/connection', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ shareOrigin: connectionOrigin });
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', build: process.env.BUILD_SHA ?? 'development', timestamp: new Date().toISOString() });
@@ -71,15 +83,9 @@ if (existsSync(publicPath)) {
 await seedDemoBoard();
 
 httpServer.listen(PORT, HOST, () => {
+  if (process.env.LAUNCHER_MANAGED === 'true') return;
   console.log(`\n>> Своя игра — server running`);
   console.log(`   Local:   http://localhost:${PORT}`);
-  const nets = HOST === '0.0.0.0' ? networkInterfaces() : {};
-  for (const ifaces of Object.values(nets)) {
-    for (const iface of (ifaces ?? [])) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        console.log(`   Network: http://${iface.address}:${PORT}  <- share this on LAN`);
-      }
-    }
-  }
+  if (connectionOrigin) console.log(`   Share:   ${connectionOrigin}`);
   console.log(`   Data:    ${path.resolve(DATA_DIR)}\n`);
 });
