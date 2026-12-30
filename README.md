@@ -38,10 +38,14 @@ HOST=127.0.0.1 PORT=3520 NODE_ENV=production DATA_DIR=/absolute/path/data npm st
 
 Код ведущего открывает редактор и управление всеми комнатами этого личного стенда. Используйте отдельный код для этого проекта. Не передавайте код игрокам: им достаточно ссылки `/buzz/КОД_КОМНАТЫ`. Табло использует `/board/КОД_КОМНАТЫ` и не получает полномочий ведущего.
 
+Загрузка — до 200 МиБ на файл. Поддерживаются JPEG/PNG/GIF/WebP, MP4/WebM/OGG и аудио MP3/M4A/AAC/WAV/OGG/WebM/FLAC; воспроизведение конкретного контейнера зависит от браузера. Для аудиовопросов проще всего использовать MP3 или WAV. Медиа не обрабатываются внешними сервисами.
+
 ## Проверки
 
 ```bash
 npm run build
+npm test --prefix backend
+node --test frontend/tests/buzzer-sounds.test.mjs
 HOST_PASSCODE=your-local-code GAME_URL=http://127.0.0.1:3520 npm run test:smoke
 ```
 

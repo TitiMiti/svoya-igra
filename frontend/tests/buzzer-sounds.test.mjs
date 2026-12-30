@@ -56,8 +56,8 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
     return socket;
   }
   const host = await client();
-  const board = await createBoard({ name: 'SFX acceptance', rounds: [{ id: 'r1', pointValues: [100], categories: [
-    { id: 'c1', name: 'Test', questions: [{ id: 'q1', value: 100, clue: 'Question', response: 'Answer' }] },
+  const board = await createBoard({ name: 'SFX acceptance', rounds: [{ id: 'r1', pointValues: [100, 200, 300], categories: [
+    { id: 'c1', name: 'Test', questions: [1, 2, 3].map(index => ({ id: `q${index}`, value: index * 100, clue: 'Question', response: 'Answer' })) },
   ] }] });
   const created = receive(host, E.HOST_CREATED);
   host.emit(E.HOST_CREATE, { boardId: board.id, passcode: process.env.HOST_PASSCODE });
@@ -136,13 +136,17 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
   assert.equal(recovered.player.buzzSoundId, 'zap', 'rejoin must preserve the server choice');
   assert.equal(recovered.state.players.find(player => player.id === alice.id).buzzSoundId, 'zap');
   await hostState(E.HOST_SET_LOCKOUT, { ms: 0 });
-  await hostState(E.HOST_RESET_BUZZER, {}, state => state.buzzerState === 'open');
+  await hostState(E.HOST_CLOSE_QUESTION, {}, state => !state.activeQuestionId);
+  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q2' }, state => state.activeQuestionId === 'q2');
+  await hostState(E.HOST_ENABLE_BUZZER, {}, state => state.buzzerState === 'open');
   const afterRejoin = receive(spectator, E.BUZZ_WINNER);
   reconnected.emit(E.BUZZ);
   assert.equal((await afterRejoin).buzzSoundId, 'zap');
 
   // Two clients attempt the same open window; only one initial winner is broadcast.
-  await hostState(E.HOST_RESET_BUZZER, {}, state => state.buzzerState === 'open');
+  await hostState(E.HOST_CLOSE_QUESTION, {}, state => !state.activeQuestionId);
+  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q3' }, state => state.activeQuestionId === 'q3');
+  await hostState(E.HOST_ENABLE_BUZZER, {}, state => state.buzzerState === 'open');
   const beforeRace = winners.length;
   const raced = receive(spectator, E.BUZZ_WINNER);
   const queueResult = receive([second, reconnected], E.BUZZ_QUEUED);
