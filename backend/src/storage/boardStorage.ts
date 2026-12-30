@@ -101,7 +101,9 @@ export async function createBoard(data: Record<string, any>): Promise<Board> {
 export async function updateBoard(id: string, data: Partial<Board> & { categories?: any; pointValues?: any }): Promise<Board | null> {
   const existing = await getBoard(id);
   if (!existing) return null;
-  const merged = normalizeBoard({ ...existing, ...data, id });
+  const merged = normalizeBoard({ ...existing, ...data, id,
+    ...(Array.isArray(data.categories) && !Array.isArray(data.rounds) ? { rounds: undefined } : {}),
+  });
   const updated: Board = { ...merged, id, updatedAt: new Date().toISOString() };
   await writeBoard(updated);
   return updated;

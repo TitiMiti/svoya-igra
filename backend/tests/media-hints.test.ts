@@ -272,6 +272,14 @@ test('v1/v2 import and export preserve every block, ordering and stable IDs; new
   assert.equal(text(question.answer), 'SECRET ANSWER');
   assert.deepEqual(question.hints.map(text), ['FIRST HINT', 'SECRET SECOND HINT']);
   assert.equal('clue' in question, false);
+  const legacySingle = { name: 'Single-round legacy', categories: [{ id: 'legacy-c', name: 'Old', questions: [{ id: 'legacy-q', value: 100, clue: 'Legacy question', response: 'Legacy answer', hints: ['Legacy hint'] }] }], pointValues: [100] };
+  const legacyCreated = await (await request('/api/boards', 'POST', legacySingle)).json();
+  legacySingle.categories[0].questions[0].clue = 'Edited legacy question';
+  assert.equal((await request(`/api/boards/${legacyCreated.id}`, 'PUT', legacySingle)).status, 200);
+  const legacySaved = await (await request(`/api/boards/${legacyCreated.id}?host=1`)).json();
+  assert.equal(text(legacySaved.rounds[0].categories[0].questions[0].content), 'Edited legacy question');
+  assert.equal(text(legacySaved.rounds[0].categories[0].questions[0].answer), 'Legacy answer');
+  assert.equal(text(legacySaved.rounds[0].categories[0].questions[0].hints[0]), 'Legacy hint');
   for (const original of [normalized, mixedBoard()]) {
     const response = await request('/api/boards', 'POST', original);
     assert.equal(response.status, 201);
