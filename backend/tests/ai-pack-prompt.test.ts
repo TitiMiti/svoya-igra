@@ -7,7 +7,7 @@ import express from 'express';
 import { AI_PACK_PROMPT, AI_PACK_TEXT_EXAMPLE_JSON, AI_PACK_ZIP_EXAMPLE_JSON } from '../src/shared/aiPackPrompt.js';
 import type { Board } from '../src/shared/types.js';
 
-test('both AI prompt examples are canonical; the text-only fallback imports and exports without losing content', async () => {
+test('ordinary and geo questions copied from the AI prompt survive JSON and ZIP import/export', async () => {
   const scratch = fileURLToPath(new URL('../../.context/', import.meta.url));
   await mkdir(scratch, { recursive: true });
   const dataDir = await mkdtemp(path.join(scratch, 'ai-pack-test-'));
@@ -16,6 +16,7 @@ test('both AI prompt examples are canonical; the text-only fallback imports and 
   const { default: boardsRouter } = await import('../src/routes/boards.js');
   const { normalizeBoard } = await import('../src/storage/boardStorage.js');
   const { validateQuestionMedia } = await import('../src/validateQuestionMedia.js');
+  const { writeArchive } = await import('../src/portableArchive.js');
   const app = express();
   app.use(express.json());
   app.use('/api/boards', boardsRouter);
@@ -58,6 +59,8 @@ test('both AI prompt examples are canonical; the text-only fallback imports and 
     assert.equal(exported.name, example.name);
     assert.deepEqual(exported.rounds, example.rounds);
     const question = exported.rounds[0].categories[0].questions[0];
+    assert.equal(question.kind, undefined, 'legacy ordinary questions stay ordinary without an explicit kind');
+    assert.equal(question.geo, undefined);
     assert(question.content.length && question.answer.length);
     assert.equal(question.hints.length, 2);
     assert(question.hints.every(hint => hint.length > 0));
@@ -66,6 +69,33 @@ test('both AI prompt examples are canonical; the text-only fallback imports and 
     assert.deepEqual(reimported.rounds, exported.rounds);
     const saved = JSON.parse(await readFile(path.join(dataDir, 'boards', `${reimported.id}.json`), 'utf8'));
     assert.deepEqual(saved, reimported);
+    const geoQuestion = exported.rounds[0].categories[0].questions[1];
+    assert.equal(geoQuestion.kind, 'geo');
+    assert.deepEqual(geoQuestion.geo, { target: { lat: 0, lng: 0 } });
+
+    // The text-only fallback is also a complete portable pack without media/.
+    // Exercise the real multipart import and downloadable ZIP export routes.
+    const archivePath = path.join(dataDir, 'prompt-example.zip');
+    await writeArchive(Buffer.from(JSON.stringify(example)), new Map(), archivePath);
+    async function importZip(bytes: Uint8Array): Promise<Board> {
+      const body = new FormData();
+      body.append('file', new Blob([new Uint8Array(bytes)], { type: 'application/zip' }), 'game.zip');
+      const response = await fetch(`${base}/import-zip`, {
+        method: 'POST', headers: { 'X-Host-Passcode': process.env.HOST_PASSCODE! }, body,
+      });
+      assert.equal(response.status, 201);
+      return response.json();
+    }
+    const zipImported = await importZip(await readFile(archivePath));
+    assert.deepEqual(zipImported.rounds, example.rounds);
+    const zipExport = await fetch(`${base}/${zipImported.id}/export.zip`, {
+      headers: { 'X-Host-Passcode': process.env.HOST_PASSCODE! },
+    });
+    assert.equal(zipExport.status, 200);
+    const zipReimported = await importZip(new Uint8Array(await zipExport.arrayBuffer()));
+    assert.notEqual(zipReimported.id, zipImported.id);
+    assert.deepEqual(zipReimported.rounds, example.rounds);
+    assert.deepEqual(zipReimported.finalJeopardy, example.finalJeopardy);
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await rm(dataDir, { recursive: true, force: true });
