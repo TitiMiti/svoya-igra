@@ -24,6 +24,7 @@ export default function GeoMap({ markers, onPick, fitMarkers = false, label = '�
   const tiles = useRef<L.TileLayer | null>(null);
   const pick = useRef(onPick); pick.current = onPick;
   const [tileError, setTileError] = useState(false);
+  const [tileLoading, setTileLoading] = useState(true);
   const [offline, setOffline] = useState(!navigator.onLine);
 
   useEffect(() => {
@@ -40,11 +41,13 @@ export default function GeoMap({ markers, onPick, fitMarkers = false, label = '�
       minZoom: 1, maxZoom: 18, noWrap: true, updateWhenIdle: true, keepBuffer: 0,
     }).addTo(world);
     tiles.current = layer;
-    layer.on('tileerror', () => setTileError(true));
+    layer.on('loading', () => setTileLoading(true));
+    layer.on('load', () => setTileLoading(false));
+    layer.on('tileerror', () => { setTileLoading(false); setTileError(true); });
     markerLayer.current = L.layerGroup().addTo(world);
     world.on('click', event => {
       const lng = ((event.latlng.lng + 180) % 360 + 360) % 360 - 180;
-      pick.current?.({ lat: Number(event.latlng.lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+      pick.current?.({ lat: Number(Math.max(-90, Math.min(90, event.latlng.lat)).toFixed(6)), lng: Number(lng.toFixed(6)) });
     });
     const resized = new ResizeObserver(() => world.invalidateSize({ pan: false }));
     resized.observe(container.current);
@@ -85,10 +88,11 @@ export default function GeoMap({ markers, onPick, fitMarkers = false, label = '�
 
   return <div className="geo-map-frame">
     <div ref={container} className={`geo-map ${onPick ? 'geo-map-editable' : ''}`} role="region" aria-label={label} />
+    {tileLoading && !tileError && !offline && <p className="geo-map-note" role="status">Загружаем карту…</p>}
     <p className="geo-map-note">Карта OpenStreetMap требует интернета. Координаты доступны и без карты.</p>
     {(offline || tileError) && <div className="geo-map-error" role="status">
       <p>{offline ? 'Нет подключения к интернету.' : 'Не удалось загрузить часть карты.'} Используйте координаты ниже или повторите загрузку.</p>
-      <button type="button" className="btn-ghost text-sm" disabled={offline} onClick={() => { setTileError(false); tiles.current?.redraw(); }}>Повторить загрузку карты</button>
+      <button type="button" className="btn-ghost text-sm" disabled={offline} onClick={() => { setTileError(false); setTileLoading(true); tiles.current?.redraw(); }}>Повторить загрузку карты</button>
     </div>}
   </div>;
 }

@@ -493,7 +493,7 @@ export default function Host() {
             {gameState.finalJeopardy ? (
               <HostFinalPanel roomCode={roomCode} gameState={gameState} board={board} />
             ) : activeQ && gameState.geo ? (
-              <GeoHostPanel key={activeQ.id} question={activeQ} geo={gameState.geo} roomCode={roomCode}
+              <GeoHostPanel key={`geo:${activeQ.id}`} question={activeQ} geo={gameState.geo} roomCode={roomCode}
                 responseVisible={gameState.responseVisible} onShowAnswer={showAnswer} onClose={closeQuestion} />
             ) : activeQ?.isDailyDouble && gameState.dailyDouble ? (
               <DDHostPanel
@@ -526,7 +526,7 @@ export default function Host() {
             ) : (
               <p className="text-gray-500 text-sm">{gameState.phase === 'lobby' ? 'Нажмите «Начать игру», затем выберите вопрос.' : 'Выберите стоимость вопроса на табло.'}</p>
             )}
-            {activeQ && gameState.activeQuestion && !gameState.finalJeopardy && <QuestionHints key={activeQ.id} roomCode={roomCode} questionId={activeQ.id} hints={activeQ.hints ?? []} revealedHintCount={gameState.revealedHintCount} />}
+            {activeQ && gameState.activeQuestion && !gameState.finalJeopardy && <QuestionHints key={`hints:${activeQ.id}`} roomCode={roomCode} questionId={activeQ.id} hints={activeQ.hints ?? []} revealedHintCount={gameState.revealedHintCount} />}
           </div>
 
           {/* Tab bar */}

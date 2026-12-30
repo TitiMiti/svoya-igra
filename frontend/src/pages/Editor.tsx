@@ -375,7 +375,7 @@ function QuestionEditor({
 
         <div className="p-4 space-y-4">
           <label className="block">Тип вопроса
-            <select className="input-field mt-1" value={question.kind ?? 'standard'} onChange={event => {
+            <select className="input-field mt-1" aria-label="Тип вопроса" value={question.kind ?? 'standard'} onChange={event => {
               if (event.target.value === 'geo') onChange({ kind: 'geo', isDailyDouble: false });
               else onChange({ kind: 'standard', geo: undefined });
             }}>
