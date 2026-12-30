@@ -6,6 +6,12 @@ import { EXT_BY_MIME } from './mediaTypes.js';
 import { PackError } from './portableArchive.js';
 
 const probe = promisify(execFile);
+export function ffprobeExecutable(): string {
+  const configured = process.env.FFPROBE_PATH;
+  if (configured === undefined) return 'ffprobe';
+  if (!configured || !path.isAbsolute(configured)) throw new PackError('FFPROBE_PATH должен быть абсолютным путём к ffprobe.', 503);
+  return configured;
+}
 const allowed: Record<string, string[]> = {
   '.jpg': ['image/jpeg'], '.jpeg': ['image/jpeg'], '.png': ['image/png'],
   '.gif': ['image/gif'], '.webp': ['image/webp'], '.mp3': ['audio/mpeg'],
@@ -24,8 +30,9 @@ export async function inspectMedia(file: string, name: string): Promise<{ kind: 
   let mime = detected.mime === 'audio/opus' ? 'audio/ogg' : detected.mime;
   if (!Object.hasOwn(EXT_BY_MIME, mime)) throw new PackError(`Неподдерживаемое содержимое файла: ${name}.`);
   let metadata: { streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number }[] };
+  const executable = ffprobeExecutable();
   try {
-    const { stdout, stderr } = await probe('ffprobe', [
+    const { stdout, stderr } = await probe(executable, [
       '-v', 'error', '-protocol_whitelist', 'file',
       '-format_whitelist', 'png_pipe,jpeg_pipe,gif,webp_pipe,mov,matroska,webm,ogg,wav,mp3,aac,flac',
       '-max_alloc', '67108864', '-probesize', '8388608', '-analyzeduration', '5000000',

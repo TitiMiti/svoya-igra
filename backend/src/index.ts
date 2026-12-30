@@ -12,6 +12,8 @@ import { CONTENT_TYPE_BY_EXT } from './mediaTypes.js';
 import { seedDemoBoard } from './storage/seedDemo.js';
 import { requireHostPasscode } from './middleware/requireHostPasscode.js';
 import { shareOrigin } from './shared/connection.js';
+import { desktopNetworkPolicy } from './desktopNetwork.js';
+import { desktopLifecycle } from './desktopLifecycle.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3001);
@@ -23,15 +25,19 @@ if (!process.env.HOST_PASSCODE && !['127.0.0.1', 'localhost', '::1'].includes(HO
 const configuredOrigin = process.env.SHARE_ORIGIN || process.env.PUBLIC_ORIGIN;
 const connectionOrigin = shareOrigin(configuredOrigin);
 if (configuredOrigin && !connectionOrigin) throw new Error('SHARE_ORIGIN/PUBLIC_ORIGIN must be an http(s) origin without credentials, path or query');
+const desktop = desktopNetworkPolicy(process.env, PORT);
 
 const app = express();
 const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
-  cors: { origin: '*', methods: ['GET', 'POST'] },
+  cors: desktop?.cors ?? { origin: '*', methods: ['GET', 'POST'] },
+  ...(desktop ? { allowRequest: (request, callback) => callback(null, desktop.allows(request)) } : {}),
 });
+const desktopReady = desktop ? desktopLifecycle(httpServer, io) : null;
 
-app.use(cors());
+if (desktop) app.use(desktop.middleware);
+app.use(desktop ? cors(desktop.cors) : cors());
 app.use(express.json({ limit: '10mb' }));
 
 // Serve uploaded media files
@@ -83,6 +89,7 @@ if (existsSync(publicPath)) {
 await seedDemoBoard();
 
 httpServer.listen(PORT, HOST, () => {
+  desktopReady?.();
   if (process.env.LAUNCHER_MANAGED === 'true') return;
   console.log(`\n>> Своя игра — server running`);
   console.log(`   Local:   http://localhost:${PORT}`);
