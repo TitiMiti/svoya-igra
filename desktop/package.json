@@ -1,0 +1,31 @@
+{
+  "name": "svoya-igra-desktop",
+  "productName": "Svoya Igra",
+  "version": "0.2.0",
+  "description": "Своя игра — готовая игра для компьютера, телевизора и телефонов",
+  "homepage": "https://github.com/TitiMiti/svoya-igra",
+  "desktopName": "svoya-igra.desktop",
+  "author": "Svoya Igra contributors",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "install:electron": "node scripts/electron.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "prepare:runtime": "node scripts/stage.mjs",
+    "build:ffprobe": "node scripts/ffprobe.mjs",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never",
+    "checksums": "node scripts/checksums.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "8.2.3",
+    "minimatch": "11.0.31",
+    "semver": "7.8.6"
+  }
+}

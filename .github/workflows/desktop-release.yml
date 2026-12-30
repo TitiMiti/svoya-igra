@@ -1,0 +1,151 @@
+name: Desktop builds
+on:
+  pull_request:
+    paths: ['desktop/**', 'backend/**', 'frontend/**', 'scripts/lan/**', '.github/workflows/desktop-release.yml']
+  push:
+    branches: ['feature/desktop-release']
+  workflow_dispatch:
+    inputs:
+      draft_tag:
+        description: 'Optional reviewed draft tag, for example desktop-v0.2.0. Empty builds artifacts only.'
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            arch: x64
+          - os: windows-2022
+            platform: win32
+            arch: x64
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
+          - os: macos-15
+            platform: darwin
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: Require actual native runner architecture
+        shell: bash
+        run: node -e 'if(process.arch!==process.env.TARGET_ARCH)throw new Error(`Native runner expected ${process.env.TARGET_ARCH}, got ${process.arch}`)'
+      - name: Install build dependencies only
+        shell: bash
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+          npm ci --prefix desktop
+          npm run install:electron --prefix desktop
+      - name: Windows FFprobe toolchain
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          update: false
+          install: base-devel mingw-w64-x86_64-gcc mingw-w64-x86_64-zlib
+      - name: Build exact LGPL FFprobe (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          npm run build:ffprobe --prefix desktop
+          cp /mingw64/share/licenses/zlib/LICENSE desktop/.runtime/notices/LICENSE-zlib-Windows.txt
+      - name: Build exact LGPL FFprobe (Unix)
+        if: runner.os != 'Windows'
+        run: npm run build:ffprobe --prefix desktop
+      - name: Use only the bundled media probe in tests
+        shell: bash
+        run: node -e 'console.log("FFPROBE_PATH="+require("node:path").resolve("desktop/.runtime/bin",process.platform==="win32"?"ffprobe.exe":"ffprobe"))' >> "$GITHUB_ENV"
+      - name: Build application and test native lifecycle
+        shell: bash
+        run: |
+          npm run build
+          npm test --prefix desktop
+          npm run prepare:runtime --prefix desktop
+      - name: Full backend regression (Linux fixtures use build-host FFmpeg)
+        if: runner.os == 'Linux'
+        run: npm test --prefix backend
+      - name: Backend desktop contracts on native Windows and macOS
+        if: runner.os != 'Linux'
+        working-directory: backend
+        shell: bash
+        run: node --import tsx --test tests/desktop-*.test.ts
+      - name: Build offline installers
+        shell: bash
+        run: npm run dist --prefix desktop -- --${{ matrix.platform == 'darwin' && 'mac' || matrix.platform == 'win32' && 'win' || 'linux' }} --${{ matrix.arch }}
+      - name: Smoke the installed or extracted release artifact
+        run: node desktop/scripts/native-smoke.mjs
+      - name: Include exact FFmpeg source and complete notices
+        shell: bash
+        run: |
+          cp desktop/.runtime/sources/ffmpeg-9.0.3.tar.xz desktop/release/
+          tar -czf desktop/release/notices-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz -C desktop/.runtime notices
+          cp desktop/scripts/ffprobe.sh desktop/release/ffmpeg-build.sh
+          npm run checksums --prefix desktop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/*.tar.xz
+            desktop/release/*.tar.gz
+            desktop/release/*.sh
+            desktop/release/*.json
+            desktop/release/SHA256SUMS.txt
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft_tag != ''
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: desktop-*
+          path: desktop/release
+          merge-multiple: true
+      - name: Validate release version, source, evidence and checksums
+        env:
+          DRAFT_TAG: ${{ inputs.draft_tag }}
+        run: |
+          node -e 'const p=require("./desktop/package.json");if(process.env.DRAFT_TAG!==`desktop-v${p.version}`)throw new Error("Tag must match desktop package version")'
+          test -f desktop/release/smoke-linux-x64.json
+          test -f desktop/release/smoke-win32-x64.json
+          test -f desktop/release/smoke-darwin-x64.json
+          test -f desktop/release/smoke-darwin-arm64.json
+          node -e 'for(const p of ["linux-x64","win32-x64","darwin-x64","darwin-arm64"]){const r=require(`./desktop/release/smoke-${p}.json`);if(!r.ok||r.build.sourceDirty||r.build.commit!==process.env.GITHUB_SHA)throw new Error(`Unverified source provenance: ${p}`)}'
+          node desktop/scripts/checksums.mjs desktop/release
+      - name: Create reviewable draft, never publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_TAG: ${{ inputs.draft_tag }}
+        run: |
+          gh release create "$DRAFT_TAG" desktop/release/* --draft --target "$GITHUB_SHA" --title "Своя игра $DRAFT_TAG — desktop" --notes-file desktop/RELEASE_NOTES.md

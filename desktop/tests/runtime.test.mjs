@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createServer } from 'node:net';
+import { GameRuntime } from '../lib/runtime.mjs';
+import { childEnvironment, optionsFromArgs } from '../lib/options.mjs';
+import { initializeData, clearGameData } from '../lib/data.mjs';
+
+await fs.mkdir('.context', { recursive: true });
+test('child environment excludes inherited secrets, Node injection and cwd settings; origins use actual selected port', () => {
+  const env = childEnvironment({ dataDir: '/private/data', port: 3123, network: { address: '192.168.3.2', cidr: '192.168.3.0/24' }, passcode: 'private-test-code', ffprobe: '/runtime with spaces/bin/ffprobe', instanceId: 'instance', build: 'test' }, { NODE_OPTIONS: '--import=evil', NODE_PATH: 'evil', HOST: 'evil', HOST_PASSCODE: 'old', PATH: '/system/bin', ELECTRON_ENABLE_LOGGING: '1' });
+  assert.equal(env.NODE_OPTIONS, undefined); assert.equal(env.NODE_PATH, undefined);
+  assert.equal(env.ELECTRON_ENABLE_LOGGING, undefined); assert.equal(env.HOST_PASSCODE, 'private-test-code');
+  assert.equal(env.FFPROBE_PATH, '/runtime with spaces/bin/ffprobe');
+  assert.deepEqual(JSON.parse(env.DESKTOP_ALLOWED_ORIGINS), ['http://localhost:3123', 'http://127.0.0.1:3123', 'http://[::1]:3123', 'http://192.168.3.2:3123']);
+  assert(!env.SHARE_ORIGIN.includes('private-test-code'));
+  assert.equal(childEnvironment({ dataDir: '/d', port: 3123, passcode: 'p', ffprobe: '/f', instanceId: 'i', build: 'b' }, {}).DESKTOP_LAN_CIDR, undefined);
+  assert.throws(() => optionsFromArgs(['--smoke-test']), /smoke/);
+  assert.throws(() => optionsFromArgs(['--port=1']), /Порт/);
+});
+
+test('marked fixed data cleanup requires stopped/explicit confirmation and preserves unrelated files; symlinks are rejected', async () => {
+  const directory = await fs.mkdtemp(path.resolve('.context/data with spaces '));
+  const elsewhere = await fs.mkdtemp(path.resolve('.context/keep safe '));
+  try {
+    await initializeData(directory);
+    await fs.mkdir(path.join(directory, 'boards')); await fs.mkdir(path.join(directory, 'media'));
+    await fs.writeFile(path.join(directory, 'boards', 'one.json'), '{}');
+    await fs.writeFile(path.join(directory, 'host-access.txt'), 'private');
+    await fs.writeFile(path.join(directory, 'keep.txt'), 'untouched');
+    await assert.rejects(clearGameData(directory, { stopped: false, confirmed: 'УДАЛИТЬ' }));
+    await assert.rejects(clearGameData(directory, { stopped: true, confirmed: false }));
+    await clearGameData(directory, { stopped: true, confirmed: 'УДАЛИТЬ' });
+    assert.equal(await fs.readFile(path.join(directory, 'keep.txt'), 'utf8'), 'untouched');
+    await assert.rejects(fs.access(path.join(directory, 'boards')));
+    await fs.writeFile(path.join(elsewhere, 'precious.txt'), 'safe');
+    if (process.platform !== 'win32') {
+      await fs.symlink(elsewhere, path.join(directory, 'media'));
+      await assert.rejects(clearGameData(directory, { stopped: true, confirmed: 'УДАЛИТЬ' }), /Небезопасный/);
+      assert.equal(await fs.readFile(path.join(elsewhere, 'precious.txt'), 'utf8'), 'safe');
+    }
+    await fs.writeFile(path.join(directory, '.svoya-desktop-owned.json'), '{}');
+    await assert.rejects(clearGameData(directory, { stopped: true, confirmed: 'УДАЛИТЬ' }), /Маркер/);
+  } finally { await fs.rm(directory, { recursive: true, force: true }); await fs.rm(elsewhere, { recursive: true, force: true }); }
+});
+
+test('owned child uses packaged-style paths with spaces, skips occupied port, stops, restarts, and keeps its credential private', { timeout: 15000 }, async () => {
+  const root = await fs.mkdtemp(path.resolve('.context/runtime with spaces '));
+  const resources = path.join(root, 'resources');
+  const dataDir = path.join(root, 'private user data');
+  await initializeData(dataDir);
+  await fs.mkdir(path.join(resources, 'backend', 'dist'), { recursive: true }); await fs.mkdir(path.join(resources, 'backend', 'public'), { recursive: true }); await fs.mkdir(path.join(resources, 'bin'));
+  await fs.writeFile(path.join(resources, 'backend', 'package.json'), '{"type":"commonjs"}');
+  await fs.writeFile(path.join(resources, 'backend', 'public', 'index.html'), 'fixture');
+  await fs.writeFile(path.join(resources, 'bin', process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe'), 'fixture executable access check');
+  const bootstrap = path.join(root, 'bootstrap with spaces.mjs');
+  await fs.writeFile(bootstrap, `await import((await import('node:url')).pathToFileURL(process.argv[2]).href)`);
+  await fs.writeFile(path.join(resources, 'backend', 'dist', 'index.js'), `const http=require('node:http');const server=http.createServer((req,res)=>{res.end('fixture');});server.listen(Number(process.env.PORT),process.env.HOST,()=>process.send({type:'svoya:ready',port:server.address().port,instanceId:process.env.DESKTOP_INSTANCE_ID}));process.on('message',message=>{if(message.type==='svoya:stop')server.close(()=>process.exit(0));});process.on('disconnect',()=>process.exit(0));`);
+  const occupied = createServer(); await new Promise(resolve => occupied.listen(0, '127.0.0.1', resolve));
+  const port = occupied.address().port;
+  const runtime = new GameRuntime({ executable: process.execPath, bootstrap, resources, dataDir, loadCredentials: async () => ({ passcode: 'fixture-private-code' }) });
+  try {
+    const info = await runtime.start({ preferredPort: port });
+    assert(info.port > port); assert.equal(info.status, 'running');
+    assert(!JSON.stringify(info).includes('fixture-private-code'));
+    const pid = runtime.child.pid;
+    assert.equal((await fetch(info.localOrigin)).status, 200);
+    await assert.rejects(runtime.start(), /уже/);
+    await runtime.stop();
+    assert.equal(runtime.status, 'stopped'); assert.equal(runtime.passcode, null);
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+    assert(occupied.listening, 'unrelated server was not stopped');
+    await runtime.start({ preferredPort: port }); await runtime.stop();
+  } finally { await runtime.stop(); await new Promise(resolve => occupied.close(resolve)); await fs.rm(root, { recursive: true, force: true }); }
+});

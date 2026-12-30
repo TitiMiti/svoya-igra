@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+desktop_root="$1"
+version="$2"
+if command -v cygpath >/dev/null 2>&1; then desktop_root="$(cygpath -u "$desktop_root")"; fi
+work="$desktop_root/.runtime/ffmpeg-build"
+mkdir -p "$work" "$desktop_root/.runtime/bin" "$desktop_root/.runtime/notices/ffmpeg"
+tar --no-same-owner -xf "$desktop_root/.runtime/sources/ffmpeg-$version.tar.xz" -C "$work"
+cd "$work/ffmpeg-$version"
+extra=()
+case "${OSTYPE:-}" in msys*|cygwin*) extra+=(--target-os=mingw32 --extra-ldflags=-static) ;; esac
+# Separate LGPL executable, no GPL/nonfree/external autodetected libraries.
+# No network URL demuxing, encoders or muxers are needed for validation.
+# zlib is the system SDK lib on Unix and statically linked on Windows.
+./configure --disable-gpl --disable-nonfree --disable-version3 \
+  --disable-autodetect --disable-network --disable-doc --disable-debug \
+  --disable-x86asm --disable-programs --enable-ffprobe --enable-small \
+  --disable-avdevice --disable-avfilter --disable-swscale \
+  --disable-encoders --disable-muxers --disable-hwaccels --enable-zlib \
+  --disable-shared --enable-static "${extra[@]}"
+make -j"${FFMPEG_JOBS:-4}" ffprobe
+extension=''
+if [[ -f ffprobe.exe ]]; then extension='.exe'; fi
+cp "ffprobe$extension" "$desktop_root/.runtime/bin/ffprobe$extension"
+chmod 755 "$desktop_root/.runtime/bin/ffprobe$extension"
+cp COPYING.LGPLv2.1 LICENSE.md ffbuild/config.log config.h config_components.h "$desktop_root/.runtime/notices/ffmpeg/"
+"$desktop_root/.runtime/bin/ffprobe$extension" -version > "$desktop_root/.runtime/notices/ffmpeg/build-version.txt"

@@ -1,0 +1,71 @@
+appId: su.titimiti.svoyaigra
+productName: Svoya Igra
+executableName: svoya-igra
+asar: true
+electronDist: node_modules/electron/dist
+directories:
+  output: release
+  buildResources: assets
+files:
+  - main.mjs
+  - preload.cjs
+  - bootstrap.mjs
+  - lib/**
+  - launcher/**
+  - package.json
+  - assets/icon.png
+extraResources:
+  - from: bootstrap.mjs
+    to: bootstrap.mjs
+  - from: .runtime/backend
+    to: backend
+    filter: [dist/**, public/**, package.json, package-lock.json]
+  - from: .runtime/backend/node_modules
+    to: backend/node_modules
+    filter: ['**/*']
+  - from: .runtime/bin
+    to: bin
+  - from: .runtime/notices
+    to: notices
+artifactName: Svoya-Igra-${version}-${os}-${arch}.${ext}
+compression: normal
+npmRebuild: false
+buildDependenciesFromSource: false
+forceCodeSigning: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Своя игра
+  uninstallDisplayName: Своя игра
+  deleteAppDataOnUninstall: false
+  runAfterFinish: false
+mac:
+  target: dmg
+  category: public.app-category.games
+  icon: assets/icon.icns
+  identity: null
+  hardenedRuntime: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Своя игра принимает подключения игроков и табло только в выбранной домашней сети.
+linux:
+  syncDesktopName: true
+  target: [AppImage, deb]
+  category: Game
+  icon: assets/icon.png
+  maintainer: TitiMiti <TitiMiti@users.noreply.github.com>
+  synopsis: Своя игра для домашней сети
+  desktop:
+    entry:
+      Name: Своя игра
+      Comment: Вопросы, табло и кнопки игроков
+      Terminal: 'false'
+publish: null

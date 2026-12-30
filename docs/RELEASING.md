@@ -1,0 +1,58 @@
+# Desktop build and release
+
+Desktop packaging is isolated in `desktop/`; it does not change the source/developer LAN launcher or VPS deployment. Use Node.js 22.12+ and the native platform's compiler to build. End users do not need any of these tools.
+
+## Reproducible inputs and layout
+
+- `desktop/package-lock.json` pins Electron and electron-builder. Electron 45 installs its runtime through the explicit `install:electron` build command; this never runs on application startup.
+- `ffmpeg-source.json` pins the official FFmpeg 9.0.3 tarball by SHA-256. Its detached signature was verified against official FFmpeg release key `FCF986EA15E6E293A5644F10B4322F04D67658D8` when selecting the source.
+- `scripts/ffprobe.sh` builds a separate LGPL-2.1-or-later ffprobe with GPL/nonfree/version3, external autodetection, networking, encoders and muxers disabled. It keeps decoding/parsing required for strict validation. Build configuration and log are distributed, not only a link to a moving upstream branch. Windows uses a statically linked MinGW build; Unix uses standard system C/zlib SDK libraries.
+- `prepare:runtime` stages only `backend/dist`, `backend/public`, production backend dependencies, a platform ffprobe and license notices. It never includes `.env`, source checkout data or a credential. Backend dependencies currently have no native `.node` runtime modules; Electron and build tooling contain their own platform binaries.
+- Electron JS/preload/launcher are in `app.asar`; child bootstrap, backend/deps/static files, ffprobe and notices are under `resources/` outside ASAR. All user data is outside installation/resources and persists independently.
+
+## Local build
+
+```bash
+npm ci --prefix backend
+npm ci --prefix frontend
+npm ci --prefix desktop
+npm run install:electron --prefix desktop
+npm run build
+npm run build:ffprobe --prefix desktop
+npm test --prefix backend
+npm test --prefix desktop
+npm run prepare:runtime --prefix desktop
+npm run dist --prefix desktop
+node desktop/scripts/native-smoke.mjs
+npm run checksums --prefix desktop
+```
+
+FFmpeg requires a C compiler, make, shell, tar and zlib development files on the **build machine**. Windows CI provides MSYS2/MinGW; macOS uses the platform SDK. Linux builds target the declared Ubuntu baseline. These tools are not downloaded on app startup or installed on the player's computer.
+
+`native-smoke.mjs` runs the actual release artifact: silent per-user NSIS install/uninstall on Windows, read-only DMG mount then copied `.app` on macOS, extracted AppImage on Linux. It uses disposable paths with spaces, real bundled Electron/Node and ffprobe, authenticated HTTP, a valid ZIP containing an original silent PCM WAV, rejected hostile origin, private public-board projection, stop/restart and persisted data. Reports contain no host code. Linux portable removal is tested; a system `.deb` install/uninstall is not claimed by that test. For a manually supplied packaged executable, the same native test mode is:
+
+```text
+<app> --smoke-test --localhost --data-dir=<absolute disposable directory> --smoke-report=<absolute result.json>
+```
+
+Smoke requires all three options, never modifies firewall rules and autoquits. Normal startup also does not modify firewall rules. On Linux a headless graphical backend may use `--ozone-platform=headless`; root-only container test environments may need a Chromium sandbox exception for the smoke process, which is not a supported production launch mode. Production launcher renderers explicitly enable sandbox, context isolation and web security.
+
+## CI and release coordination
+
+`Desktop builds` uses native Windows x64, macOS Intel x64, macOS Apple Silicon arm64 and Linux x64 standard hosted runners. A runner architecture mismatch fails rather than silently publishing the wrong architecture. Actions are pinned to immutable revisions. No paid runner, signing account or auto-updater is configured.
+
+Push/PR builds produce reviewable Actions artifacts. `workflow_dispatch` with an **empty** `draft_tag` does the same. A coordinated dispatch with `draft_tag=desktop-v<desktop package version>` creates a **draft** only after all native matrix builds and artifact smoke tests succeed. It attaches installers, per-platform smoke reports/notices, exact corresponding FFmpeg source, the build script and SHA256SUMS. The full application source is associated with that exact tag. It never automatically publishes the release.
+
+Before a draft dispatch, coordinate version, source commit, tag and repository push with the integrator. Review native reports, checksums, packaged source/resources, licenses, IPC boundaries and data cleanup. The ffprobe archive must be attached to the same release; a modern upstream source link alone does not satisfy distribution obligations. Include Windows static zlib's license. A rebuilt ffprobe must continue to pass real ZIP/media validation.
+
+The draft is a concrete review target; final publication is a separate coordinated action after checks and security review. Do not claim physical Windows/macOS firewall prompts, SmartScreen, Gatekeeper or downloaded-file quarantine were tested just because a native CI executable launched. These builds are unsigned; document that limitation without teaching OS-protection bypasses.
+
+## Security boundaries
+
+Only the local fixed launcher document receives the minimal preload bridge. Main validates the exact main-frame URL and webContents before handling an allowlisted action. The renderer cannot choose executable paths, shell commands, URLs or deletion paths. It cannot navigate to remote content, open new windows, attach webviews or request browser permissions. Existing game pages run in the system browser and have no Electron bridge.
+
+The backend runs as a direct owned child using this app's Electron in `ELECTRON_RUN_AS_NODE` mode. Its environment is built from a small OS allowlist and explicit configuration, excluding inherited Node injection options and ambient server credentials. Readiness is an IPC message tied to an instance ID, not an arbitrary healthy service on the chosen port. Port binding races fail/retry safely. Stop/quit and IPC disconnect close the owned child; unrelated listeners/processes remain untouched.
+
+Desktop mode supplies exact actual-port Host/Origin allowlists and selected private LAN CIDR to the backend; forwarded headers are never trusted for that policy. Production VPS behavior remains unchanged without the explicit desktop environment. The code is created privately by the existing credential helper and is only shown/copied after an explicit local action. It never appears in URLs, public state, readiness reports or persisted launcher logs.
+
+Data deletion requires stopped state, a typed confirmation and a native confirmation. It checks a fixed per-user directory, ownership, real paths and a matching marker, then removes only fixed game data entries. Symlink/special-file roots are rejected. Installers preserve data by default; they never uninstall global Node/Python/Docker or create broad cleanup jobs.

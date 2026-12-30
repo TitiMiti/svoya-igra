@@ -53,3 +53,9 @@ host-access.txt
 .claude/
 # Agent scratch files
 .context/
+desktop/.runtime/
+desktop/release/
+desktop/lib/lan/
+desktop/assets/icon.png
+desktop/assets/icon.ico
+desktop/assets/icon.icns

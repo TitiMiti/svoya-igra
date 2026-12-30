@@ -1,0 +1,9 @@
+{
+  "version": "9.0.3",
+  "url": "https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz",
+  "sha256": "ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da",
+  "signature": "https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz.asc",
+  "releaseKey": "FCF986EA15E6E293A5644F10B4322F04D67658D8",
+  "license": "LGPL-2.1-or-later; GPL, nonfree libraries, network protocols and autodetection disabled",
+  "sourcePolicy": "The exact, unmodified source archive and our complete build script/configuration are distributed with every release. ffprobe is a separate executable, never linked into the app."
+}
