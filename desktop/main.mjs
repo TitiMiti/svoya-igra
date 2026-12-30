@@ -11,17 +11,21 @@ import { lanAddresses } from './lib/lan/network.mjs';
 import { execute } from './lib/lan/process.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
-const options = optionsFromArgs(process.argv.slice(1));
-const dataDir = options.dataDir ?? defaultDataDir();
+const args = process.argv.slice(1);
 const launcherUrl = new URL('./launcher/index.html', import.meta.url).href;
-await initializeData(dataDir);
-const profileDir = path.join(dataDir, 'desktop-profile');
-await fs.mkdir(profileDir, { recursive: true, mode: 0o700 });
-app.setPath('userData', profileDir);
-app.setPath('sessionData', profileDir);
-let window, runtime, quitting = false, clearing = false;
-if (!app.requestSingleInstanceLock()) app.quit();
-else {
+let options, dataDir, window, runtime, quitting = false, clearing = false, startupStage = 'options';
+try { await initialize(); } catch { await startupFailed(); }
+async function initialize() {
+  options = optionsFromArgs(args);
+  dataDir = options.dataDir ?? defaultDataDir();
+  startupStage = 'data-directory';
+  await initializeData(dataDir);
+  const profileDir = path.join(dataDir, 'desktop-profile');
+  await fs.mkdir(profileDir, { recursive: true, mode: 0o700 });
+  app.setPath('userData', profileDir);
+  app.setPath('sessionData', profileDir);
+  if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+  startupStage = 'application';
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus(); } });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => {
@@ -29,12 +33,22 @@ else {
     event.preventDefault(); quitting = true;
     runtime.stop().finally(() => app.quit());
   });
-  app.whenReady().then(start).catch(async () => {
-    if (options.smoke) {
-      await fs.writeFile(options.report, JSON.stringify({ ok: false, error: 'Desktop startup failed' })).catch(() => {});
-      app.exit(1);
-    } else { await dialog.showMessageBox({ type: 'error', title: 'Своя игра', message: 'Не удалось открыть приложение.', detail: 'Проверьте доступ к личной папке данных. Переустановка приложения сохраняет ваши вопросы и медиа.' }); app.quit(); }
-  });
+  app.whenReady().then(start).catch(startupFailed);
+}
+async function startupFailed() {
+  try {
+    if (options?.smoke || args.includes('--smoke-test')) {
+      if (options?.report) await fs.writeFile(options.report, JSON.stringify({ ok: false, error: 'Desktop startup failed', stage: startupStage })).catch(() => {});
+      process.stderr.write('Desktop startup failed. Check the application data directory and launch options.\n');
+    } else {
+      const detail = startupStage === 'data-directory' ? 'Проверьте доступ к папке данных. Она должна быть создана этим приложением или быть новой пустой папкой. Существующие файлы сохранены.' : 'Проверьте параметры запуска и доступ к личной папке данных. Переустановка приложения сохраняет ваши вопросы и медиа.';
+      // Do not wait for ready after an early refusal: that would create the
+      // default Chromium profile before a private data directory is accepted.
+      // Electron reports pre-ready errors to stderr on Linux, natively elsewhere.
+      if (app.isReady()) await dialog.showMessageBox({ type: 'error', title: 'Своя игра', message: 'Не удалось открыть приложение.', detail });
+      else dialog.showErrorBox('Своя игра — ошибка запуска', `Не удалось открыть приложение.\n\n${detail}`);
+    }
+  } finally { app.exit(1); }
 }
 async function state() {
   return { ...runtime.snapshot(), version: app.getVersion(), dataDir, networks: options.localhost ? [] : lanAddresses(), summary: await dataSummary(dataDir) };
