@@ -15,7 +15,10 @@ const options = optionsFromArgs(process.argv.slice(1));
 const dataDir = options.dataDir ?? defaultDataDir();
 const launcherUrl = new URL('./launcher/index.html', import.meta.url).href;
 await initializeData(dataDir);
-app.setPath('userData', path.join(dataDir, 'desktop-profile'));
+const profileDir = path.join(dataDir, 'desktop-profile');
+await fs.mkdir(profileDir, { recursive: true, mode: 0o700 });
+app.setPath('userData', profileDir);
+app.setPath('sessionData', profileDir);
 let window, runtime, quitting = false, clearing = false;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

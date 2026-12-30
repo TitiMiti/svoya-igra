@@ -5,9 +5,15 @@ import path from 'node:path';
 import { createServer } from 'node:net';
 import { GameRuntime } from '../lib/runtime.mjs';
 import { childEnvironment, optionsFromArgs } from '../lib/options.mjs';
-import { initializeData, clearGameData } from '../lib/data.mjs';
+import { initializeData, clearGameData, defaultDataDir } from '../lib/data.mjs';
 
 await fs.mkdir('.context', { recursive: true });
+test('desktop defaults have their own namespace and never adopt source-launcher data', () => {
+  const home = path.resolve('example home');
+  assert.equal(defaultDataDir('win32', home), path.join(home, 'AppData', 'Local', 'SvoyaIgraDesktop'));
+  assert.equal(defaultDataDir('darwin', home), path.join(home, 'Library', 'Application Support', 'SvoyaIgraDesktop'));
+  assert.equal(defaultDataDir('linux', home), path.join(home, '.local', 'share', 'svoya-igra-desktop'));
+});
 test('child environment excludes inherited secrets, Node injection and cwd settings; origins use actual selected port', () => {
   const env = childEnvironment({ dataDir: '/private/data', port: 3123, network: { address: '192.168.3.2', cidr: '192.168.3.0/24' }, passcode: 'private-test-code', ffprobe: '/runtime with spaces/bin/ffprobe', instanceId: 'instance', build: 'test' }, { NODE_OPTIONS: '--import=evil', NODE_PATH: 'evil', HOST: 'evil', HOST_PASSCODE: 'old', PATH: '/system/bin', ELECTRON_ENABLE_LOGGING: '1' });
   assert.equal(env.NODE_OPTIONS, undefined); assert.equal(env.NODE_PATH, undefined);

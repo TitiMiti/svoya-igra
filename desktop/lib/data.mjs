@@ -9,9 +9,9 @@ const marker = 'svoya-igra-desktop-data-v1';
 const removable = ['boards', 'media', 'host-access.txt'];
 
 export function defaultDataDir(platform = process.platform, home = os.homedir()) {
-  if (platform === 'win32') return path.join(home, 'AppData', 'Local', 'SvoyaIgra');
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'SvoyaIgra');
-  return path.join(home, '.local', 'share', 'svoya-igra');
+  if (platform === 'win32') return path.join(home, 'AppData', 'Local', 'SvoyaIgraDesktop');
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'SvoyaIgraDesktop');
+  return path.join(home, '.local', 'share', 'svoya-igra-desktop');
 }
 export async function assertDataDirectory(directory) {
   const absolute = path.resolve(directory);
