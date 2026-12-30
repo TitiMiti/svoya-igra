@@ -19,6 +19,11 @@ export const SOCKET_EVENTS = {
   // Daily Double
   DD_WAGER: 'dd:wager',
 
+  // Simultaneous geography answers (identity comes from the joined socket).
+  GEO_SUBMIT: 'geo:submit',
+  GEO_GET_OWN: 'geo:get-own',
+  HOST_GEO_CLOSE: 'host:geo-close',
+
   // Final Jeopardy
   FJ_WAGER: 'fj:wager',
   FJ_ANSWER: 'fj:answer',

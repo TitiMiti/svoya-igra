@@ -32,6 +32,7 @@ export function createSession(boardId: string): GameState {
     responseVisible: false,
     finalJeopardy: null,
     dailyDouble: null,
+    geo: null,
     lastCorrectPlayerId: null,
     buzzLockouts: {},
     buzzQueue: [],

@@ -23,6 +23,35 @@ export interface Question extends QuestionContent {
   id: string;
   value: number;
   isDailyDouble?: boolean;
+  kind?: 'standard' | 'geo';
+  // Author-only. Public questions carry kind but never this target field.
+  geo?: { target: GeoPoint };
+}
+
+export interface GeoPoint { lat: number; lng: number }
+export interface GeoContestant {
+  playerId: string;
+  playerName: string;
+  color: string;
+  hasGuessed: boolean;
+  withdrawn: boolean;
+}
+export interface GeoResult {
+  playerId: string;
+  point: GeoPoint | null;
+  distanceMeters: number | null;
+  winner: boolean;
+  awardedPoints: number;
+}
+export interface GeoPublicState {
+  questionId: string;
+  stage: 'collecting' | 'revealed';
+  contestants: GeoContestant[];
+  target: GeoPoint | null;
+  results: GeoResult[];
+  winnerIds: string[];
+  awardedValue: number;
+  tieToleranceMeters: number;
 }
 
 export interface Category {
@@ -145,6 +174,7 @@ export interface GameState {
   responseVisible: boolean;       // true after host clicks "Show Answer"
   finalJeopardy: FinalPublicState | null;
   dailyDouble: DailyDoubleState | null;
+  geo: GeoPublicState | null;
   lastCorrectPlayerId: string | null;
   buzzLockouts: Record<string, number>;
   buzzQueue: BuzzEntry[];
