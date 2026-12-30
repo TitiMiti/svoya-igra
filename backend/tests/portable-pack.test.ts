@@ -141,6 +141,7 @@ test('portable ZIP moves original media across all content roles and finals; fai
     const invalid: [string, Buffer][] = [
       ['missing game.json', await zip(media)],
       ['bad JSON', await zip([{ name: 'game.json', data: Buffer.from('{broken') }])],
+      ['not an archive', Buffer.from('not a zip')],
       ['missing media', await makePack(pack, media.slice(0, 2))],
       ['unsupported type', await makePack(pack, [...media, { name: 'media/readme.txt', data: Buffer.from('text') }])],
       ['fake PNG', await makePack(pack, media.map((file, index) => index ? file : { ...file, data: Buffer.from('not an image') }))],
@@ -151,6 +152,7 @@ test('portable ZIP moves original media across all content roles and finals; fai
       ['absolute path', patchCentral(valid, (buffer, offset, name) => { if (name === 'media/shape.png') buffer[offset + 46] = '/'.charCodeAt(0); })],
       ['backslash', patchCentral(valid, (buffer, offset, name) => { if (name === 'media/shape.png') buffer[offset + 51] = '\\'.charCodeAt(0); })],
       ['symlink', patchCentral(valid, (buffer, offset, name) => { if (name === 'media/shape.png') buffer.writeUInt32LE(0xa1ff0000, offset + 38); })],
+      ['encrypted entry', patchCentral(valid, (buffer, offset, name) => { if (name === 'media/shape.png') buffer.writeUInt16LE(buffer.readUInt16LE(offset + 8) | 1, offset + 8); })],
       ['CRC mismatch', patchCentral(valid, (buffer, offset, name) => { if (name === 'game.json') buffer.writeUInt32LE(0, offset + 16); })],
       ['actual decompression exceeds declared size', patchCentral(await zip([{ name: 'game.json', data: Buffer.alloc(10000, 32), compress: true }]), (buffer, offset) => buffer.writeUInt32LE(10, offset + 24))],
       ['ratio bomb', await makePack(pack, [...media, { name: 'media/bomb.wav', data: Buffer.alloc(2 * 1024 * 1024), compress: true }])],
@@ -183,5 +185,13 @@ test('portable ZIP moves original media across all content roles and finals; fai
     const imported: Board = await zipped.json();
     assert.equal(imported.rounds[0].categories[0].questions[0].content[0].type, 'image');
     assert.deepEqual(imported.rounds[0].categories[0].questions[0].hints, plain.rounds[0].categories[0].questions[0].hints);
+    // Container IDs are scoped as in the editor: category IDs may repeat in
+    // different rounds, while question IDs remain unique across the board.
+    const scopedIds = structuredClone(pack);
+    scopedIds.rounds.push({ ...structuredClone(scopedIds.rounds[0]), id: 'r2', categories: [{
+      ...structuredClone(scopedIds.rounds[0].categories[0]), questions: scopedIds.rounds[0].categories[0].questions.map(question => ({ ...structuredClone(question), id: 'r2-' + question.id })),
+    }] });
+    const scoped = await upload(await makePack(scopedIds));
+    assert.equal(scoped.status, 201, await scoped.clone().text());
   });
 });

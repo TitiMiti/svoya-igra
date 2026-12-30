@@ -35,25 +35,29 @@ function normalizePack(raw: any): Board {
   let board: Board;
   try { board = normalizeBoard(raw); } catch { throw new PackError('Некорректная структура раундов или вопросов в game.json.'); }
   if (!board.rounds.length || board.rounds.length > 20) throw new PackError('В game.json должно быть от 1 до 20 раундов.');
-  const ids = new Set<string>();
+  const roundIds = new Set<string>();
+  const questionIds = new Set<string>();
   let questions = 0;
-  const checkId = (id: unknown) => {
+  const checkId = (id: unknown, ids: Set<string>) => {
     if (typeof id !== 'string' || !id || id.length > 100 || ids.has(id)) throw new PackError('У раундов, тем и вопросов в game.json должны быть уникальные непустые id.');
     ids.add(id);
   };
   for (const round of board.rounds) {
-    checkId(round.id);
+    checkId(round.id, roundIds);
+    if (round.name !== undefined && typeof round.name !== 'string') throw new PackError('Название раунда name должно быть строкой.');
     if (!Array.isArray(round.pointValues) || !round.pointValues.length || round.pointValues.length > 100 ||
         round.pointValues.some(value => !Number.isSafeInteger(value) || value <= 0) || new Set(round.pointValues).size !== round.pointValues.length) {
       throw new PackError('В pointValues нужны разные положительные целые цены вопросов.');
     }
     if (round.categories.length > 50) throw new PackError('В одном раунде допускается до 50 тем.');
+    const categoryIds = new Set<string>();
     for (const category of round.categories) {
-      checkId(category.id);
+      checkId(category.id, categoryIds);
       if (typeof category.name !== 'string') throw new PackError('У каждой темы в game.json нужно строковое название name.');
       const values = new Set<number>();
       for (const question of category.questions) {
-        checkId(question.id); questions++;
+        checkId(question.id, questionIds); questions++;
+        if (question.isDailyDouble !== undefined && typeof question.isDailyDouble !== 'boolean') throw new PackError('isDailyDouble должно быть true или false.');
         if (!round.pointValues.includes(question.value) || values.has(question.value)) throw new PackError('Цена вопроса value должна встречаться в pointValues и не повторяться внутри темы.');
         values.add(question.value);
       }
