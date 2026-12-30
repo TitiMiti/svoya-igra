@@ -1,10 +1,10 @@
 const STORAGE_KEY = 'jeopardy:hostPasscode';
 
-function getStoredPasscode(): string | null {
+export function getStoredPasscode(): string | null {
   try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
 }
 
-function setStoredPasscode(value: string) {
+export function setStoredPasscode(value: string) {
   try { localStorage.setItem(STORAGE_KEY, value); } catch { /* ignore */ }
 }
 
@@ -13,7 +13,7 @@ function clearStoredPasscode() {
 }
 
 function promptForPasscode(): string | null {
-  const value = window.prompt('Enter the host passcode:');
+  const value = window.prompt('Код ведущего:');
   if (value) setStoredPasscode(value);
   return value;
 }

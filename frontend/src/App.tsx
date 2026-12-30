@@ -7,6 +7,7 @@ import Editor from './pages/Editor';
 import Host from './pages/Host';
 import BoardView from './pages/BoardView';
 import Buzzer from './pages/Buzzer';
+import HostAccess from './components/shared/HostAccess';
 import type { GameState, Player } from '@shared/types';
 import { SOCKET_EVENTS } from '@shared/socketEvents';
 
@@ -28,9 +29,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/editor/:boardId" element={<Editor />} />
-        <Route path="/host/:boardId" element={<Host />} />
+        <Route path="/" element={<HostAccess><Dashboard /></HostAccess>} />
+        <Route path="/editor/:boardId" element={<HostAccess><Editor /></HostAccess>} />
+        <Route path="/host/:boardId" element={<HostAccess><Host /></HostAccess>} />
         <Route path="/board/:roomCode" element={<BoardView />} />
         <Route path="/buzz/:roomCode" element={<Buzzer />} />
         <Route path="*" element={<Navigate to="/" replace />} />

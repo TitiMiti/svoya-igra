@@ -9,6 +9,12 @@ import { LIMITS } from '../shared/limits.js';
 // Track which socket owns which player in which room
 const socketPlayers = new Map<string, { roomCode: string; playerId: string; playerName: string }>();
 
+function authorizeHost(socket: Socket, passcode?: string): boolean {
+  if (!process.env.HOST_PASSCODE || passcode === process.env.HOST_PASSCODE) return true;
+  socket.emit('error', { message: 'Неверный код ведущего' });
+  return false;
+}
+
 // Per-socket buzz rate limiting: drop anything beyond ~10 presses/sec.
 const BUZZ_RATE_LIMIT = 10;
 const BUZZ_RATE_WINDOW_MS = 1000;
@@ -87,7 +93,9 @@ export function registerSocketHandlers(io: Server) {
     registerFinalHandlers(io, socket, socketPlayers);
 
     // ── HOST: create a game session ──────────────────────────────────────
-    socket.on(SOCKET_EVENTS.HOST_CREATE, ({ boardId }: { boardId: string }) => {
+    socket.on(SOCKET_EVENTS.HOST_CREATE, async ({ boardId, passcode }: { boardId: string; passcode?: string }) => {
+      if (!authorizeHost(socket, passcode)) return;
+      if (!await boardStorage.getBoard(boardId)) return socket.emit('error', { message: 'Доска не найдена' });
       const session = gm.createSession(boardId);
       socket.join(session.roomCode);
       socket.join(`host:${session.roomCode}`);
@@ -96,12 +104,20 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── HOST: rejoin an existing session ────────────────────────────────
-    socket.on(SOCKET_EVENTS.HOST_JOIN, ({ roomCode }: { roomCode: string }) => {
+    socket.on(SOCKET_EVENTS.HOST_JOIN, ({ roomCode, passcode }: { roomCode: string; passcode?: string }) => {
+      if (!authorizeHost(socket, passcode)) return;
       const session = gm.getSession(roomCode);
       if (!session) return socket.emit('error', { message: 'Room not found' });
       socket.join(roomCode);
       socket.join(`host:${roomCode}`);
       socket.join(`hostpanel:${roomCode}`);
+      socket.emit(SOCKET_EVENTS.GAME_STATE, session);
+    });
+
+    socket.on(SOCKET_EVENTS.BOARD_JOIN, ({ roomCode }: { roomCode: string }) => {
+      const session = gm.getSession(roomCode);
+      if (!session) return socket.emit('error', { message: 'Комната не найдена' });
+      socket.join(roomCode);
       socket.emit(SOCKET_EVENTS.GAME_STATE, session);
     });
 

@@ -37,6 +37,7 @@ export const SOCKET_EVENTS = {
   HOST_CREATE: 'host:create',
   HOST_CREATED: 'host:created',
   HOST_JOIN: 'host:join',
+  BOARD_JOIN: 'board:join',
   HOST_START: 'host:start',
   HOST_ADD_PLAYER: 'host:add-player',
   HOST_REMOVE_PLAYER: 'host:remove-player',

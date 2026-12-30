@@ -10,9 +10,12 @@ import boardsRouter from './routes/boards.js';
 import mediaRouter from './routes/media.js';
 import { registerSocketHandlers } from './socket/socketHandler.js';
 import { CONTENT_TYPE_BY_EXT } from './mediaTypes.js';
+import { seedDemoBoard } from './storage/seedDemo.js';
+import { requireHostPasscode } from './middleware/requireHostPasscode.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3001);
+const HOST = process.env.HOST ?? '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR ?? './data';
 
 const app = express();
@@ -39,6 +42,7 @@ app.use('/media', express.static(mediaPath, {
 // API routes
 app.use('/api/boards', boardsRouter);
 app.use('/api/media', mediaRouter);
+app.get('/api/host/access', requireHostPasscode, (_req, res) => res.json({ ok: true }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -64,10 +68,12 @@ if (existsSync(publicPath)) {
   });
 }
 
-httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n>> Jeopardy server running`);
+await seedDemoBoard();
+
+httpServer.listen(PORT, HOST, () => {
+  console.log(`\n>> Своя игра — server running`);
   console.log(`   Local:   http://localhost:${PORT}`);
-  const nets = networkInterfaces();
+  const nets = HOST === '0.0.0.0' ? networkInterfaces() : {};
   for (const ifaces of Object.values(nets)) {
     for (const iface of (ifaces ?? [])) {
       if (iface.family === 'IPv4' && !iface.internal) {

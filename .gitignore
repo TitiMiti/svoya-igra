@@ -50,3 +50,4 @@ backend/data/
 
 # Claude Code local config
 .claude/
+.context/

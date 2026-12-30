@@ -1,11 +1,12 @@
 {
-  "name": "jeopardy",
+  "name": "svoya-igra",
   "version": "1.0.2",
   "private": true,
   "scripts": {
-    "dev": "start cmd /k \"cd backend && npm run dev\" && start cmd /k \"cd frontend && npm run dev\"",
+    "dev": "node scripts/dev.mjs",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
     "start": "npm start --prefix backend",
-    "install:all": "npm install --prefix backend && npm install --prefix frontend"
+    "install:all": "npm ci --prefix backend && npm ci --prefix frontend",
+    "test:smoke": "node scripts/smoke.mjs"
   }
 }
