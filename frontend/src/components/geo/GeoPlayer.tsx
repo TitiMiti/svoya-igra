@@ -37,6 +37,7 @@ export default function GeoPlayer({ geo, myId }: { geo: GeoPublicState; myId: st
     });
   }
 
+  // Another tab of this player can confirm an answer while this one is open.
   useEffect(() => {
     mounted.current = true;
     if (geo.stage !== 'collecting' || !contestant || contestant.withdrawn) return;
@@ -49,7 +50,7 @@ export default function GeoPlayer({ geo, myId }: { geo: GeoPublicState; myId: st
       socket.off(SOCKET_EVENTS.PLAYER_JOINED, recover);
       socket.off('disconnect', disconnected);
     };
-  }, [geo.questionId, geo.stage, myId, contestant?.withdrawn]);
+  }, [geo.questionId, geo.stage, myId, contestant?.withdrawn, contestant?.hasGuessed]);
 
   function submit() {
     if (!point || pending || locked || !restored || !socket.connected) return;
