@@ -18,6 +18,7 @@ import StatsTab from '../components/host/StatsTab';
 import QuestionHints from '../components/host/QuestionHints';
 import { getStoredPasscode, hostFetch } from '../lib/hostAuth';
 import { roomLinks, shareOrigin } from '@shared/connection';
+import GeoHostPanel from '../components/geo/GeoHostPanel';
 
 const API = '/api';
 
@@ -426,6 +427,9 @@ export default function Host() {
             <h2 className="text-sm font-bold text-gray-400 uppercase mb-3">Текущий вопрос</h2>
             {gameState.finalJeopardy ? (
               <HostFinalPanel roomCode={roomCode} gameState={gameState} board={board} />
+            ) : activeQ && gameState.geo ? (
+              <GeoHostPanel key={activeQ.id} question={activeQ} geo={gameState.geo} roomCode={roomCode}
+                responseVisible={gameState.responseVisible} onShowAnswer={showAnswer} onClose={closeQuestion} />
             ) : activeQ?.isDailyDouble && gameState.dailyDouble ? (
               <DDHostPanel
                 roomCode={roomCode}

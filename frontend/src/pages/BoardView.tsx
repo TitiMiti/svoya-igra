@@ -13,6 +13,8 @@ import HintList from '../components/shared/HintList';
 import { formatMoney } from '../utils/format';
 import type { BuzzWinnerPayload } from '@shared/buzzSounds';
 import BoardSoundControls from '../components/shared/BoardSoundControls';
+import GeoProgress from '../components/geo/GeoProgress';
+import GeoResults from '../components/geo/GeoResults';
 
 const API = '/api';
 
@@ -207,8 +209,16 @@ function BoardContent() {
 
           <HintList autoScroll hints={gameState.revealedHints ?? []} playbackKey={`${showQuestion.id}:${gameState.revealedHintCount}:${gameState.responseVisible}`} />
 
+          {gameState.geo && <div className="geo-question">
+            <h2 className="text-2xl mb-3">Геовопрос — ближайшая точка</h2>
+            {gameState.geo.stage === 'collecting' ? <>
+              <p className="mb-3">Выберите и подтвердите точку на телефоне. Результат появится после всех ответов или по команде ведущего.</p>
+              <GeoProgress geo={gameState.geo} />
+            </> : <GeoResults geo={gameState.geo} />}
+          </div>}
+
           {/* Answer — shown when host clicks "Show Answer" */}
-          {gameState.responseVisible && (
+          {gameState.responseVisible && (!gameState.geo || gameState.geo.stage === 'revealed') && (
             <div ref={answerPanel} className="content-reveal-target mt-8 fade-up bg-black/60 border-2 border-jeopardy-gold rounded-xl px-8 py-4 text-center max-w-3xl">
               <div className="text-gray-400 text-lg mb-1 uppercase tracking-widest">Ответ</div>
               <div className="text-jeopardy-gold font-black text-3xl md:text-4xl" style={{ textShadow: '2px 2px 0 #000' }}>
@@ -218,7 +228,7 @@ function BoardContent() {
           )}
 
           {/* Buzzer state indicator */}
-          <div className="mt-6">
+          {!gameState.geo && <div className="mt-6">
             {gameState.buzzerState === 'open' && (
               <div className="text-green-400 text-2xl font-bold">МОЖНО ОТВЕЧАТЬ</div>
             )}
@@ -227,10 +237,10 @@ function BoardContent() {
                 ⚡ {gameState.buzzedPlayerName}
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Buzz order panel */}
-          {gameState?.buzzQueue && gameState.buzzQueue.length > 0 && (
+          {!gameState.geo && gameState?.buzzQueue && gameState.buzzQueue.length > 0 && (
             <div className="absolute bottom-4 right-4 bg-gray-900 bg-opacity-90 border border-gray-600 rounded-lg p-3 text-sm min-w-[160px]">
               <div className="text-xs text-gray-500 uppercase mb-2">Порядок нажатий</div>
               {gameState.buzzQueue.map((entry, i) => (

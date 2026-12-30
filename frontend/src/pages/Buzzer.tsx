@@ -12,11 +12,22 @@ import Leaderboard from '../components/shared/Leaderboard';
 import { randomPlayerColor } from '../utils/colors';
 import { formatMoney } from '../utils/format';
 import { getSoundSettings, playBuzzIn, unlockSounds } from '../utils/sounds';
+import GeoPlayer from '../components/geo/GeoPlayer';
+import ContentBlocks from '../components/shared/ContentBlocks';
+import HintList from '../components/shared/HintList';
 
 type BuzzerPhase = 'join' | 'lobby' | 'waiting' | 'armed' | 'open' | 'winner' | 'too-late' | 'locked-out' | 'finished' | 'closed';
 
 function rejoinKey(roomCode: string | undefined) {
   return `jeopardy:player:${roomCode ?? ''}`;
+}
+
+function rejoinTokenKey(roomCode: string | undefined) {
+  return `jeopardy:player-token:${roomCode ?? ''}`;
+}
+
+function forgetPlayer(roomCode: string | undefined) {
+  try { localStorage.removeItem(rejoinKey(roomCode)); localStorage.removeItem(rejoinTokenKey(roomCode)); } catch { /* Storage can be disabled. */ }
 }
 
 export default function Buzzer() {
@@ -33,6 +44,7 @@ export default function Buzzer() {
   const [editingName, setEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
   const [editNameError, setEditNameError] = useState('');
+  const rejoining = useRef(false);
 
   // Kept in sync with `phase`/`myId` state below so the socket-handler effect
   // can read the current values without needing them in its dependency
@@ -48,8 +60,18 @@ export default function Buzzer() {
   useEffect(() => {
     if (!roomCode) return;
     function tryRejoin() {
-      const savedId = localStorage.getItem(rejoinKey(roomCode));
-      if (savedId) socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { roomCode, playerId: savedId });
+      if (!socket.connected) return;
+      try {
+        const savedId = localStorage.getItem(rejoinKey(roomCode));
+        const rejoinToken = localStorage.getItem(rejoinTokenKey(roomCode));
+        if (savedId && rejoinToken) {
+          rejoining.current = true;
+          socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { roomCode, playerId: savedId, rejoinToken });
+        } else if (savedId) {
+          forgetPlayer(roomCode);
+          setError('Сохранённый вход устарел. Введите имя, чтобы войти заново.');
+        }
+      } catch { setError('Браузер не сохраняет вход. После обновления страницы потребуется войти заново.'); }
     }
     tryRejoin();
     socket.on('connect', tryRejoin);
@@ -68,7 +90,9 @@ export default function Buzzer() {
         else setPhase('waiting');
       }
     });
-    socket.on(SOCKET_EVENTS.PLAYER_JOINED, ({ player, state }: { player: Player; state: GameState }) => {
+    socket.on(SOCKET_EVENTS.PLAYER_JOINED, ({ player, state, rejoinToken }: { player: Player; state: GameState; rejoinToken: string }) => {
+      rejoining.current = false;
+      setError('');
       setMyId(player.id);
       myIdRef.current = player.id;
       setName(player.name);
@@ -78,7 +102,12 @@ export default function Buzzer() {
       setPhase(state.phase === 'finished' ? 'finished'
         : state.buzzerState === 'open' ? 'open'
         : state.activeQuestionId ? 'armed' : 'waiting');
-      if (roomCode) localStorage.setItem(rejoinKey(roomCode), player.id);
+      if (roomCode) {
+        try {
+          localStorage.setItem(rejoinKey(roomCode), player.id);
+          localStorage.setItem(rejoinTokenKey(roomCode), rejoinToken);
+        } catch { /* Joining works even if the browser cannot persist credentials. */ }
+      }
     });
     socket.on(SOCKET_EVENTS.BUZZ_WINNER, ({ playerId, playerName }: BuzzWinnerPayload) => {
       if (playerId === myIdRef.current) {
@@ -99,7 +128,16 @@ export default function Buzzer() {
     socket.on(SOCKET_EVENTS.BUZZER_OPEN, () => setPhase('open'));
     socket.on(SOCKET_EVENTS.BUZZER_LOCKED, () => setPhase(prev => prev === 'winner' || prev === 'too-late' || prev === 'locked-out' ? prev : 'waiting'));
     socket.on(SOCKET_EVENTS.GAME_ENDED, () => setPhase('closed'));
-    socket.on('error', ({ message }: { message: string }) => setError(message));
+    socket.on('error', ({ message }: { message: string }) => {
+      if (rejoining.current) {
+        rejoining.current = false;
+        forgetPlayer(roomCode);
+        setPhase('join');
+        setMyId('');
+        myIdRef.current = '';
+        setError(`Не удалось восстановить вход: ${message}. Введите имя, чтобы войти заново.`);
+      } else setError(message);
+    });
     return () => {
       socket.off(SOCKET_EVENTS.GAME_STATE);
       socket.off(SOCKET_EVENTS.PLAYER_JOINED);
@@ -135,6 +173,7 @@ export default function Buzzer() {
   }
 
   function buzz() {
+    if (useGameStore.getState().gameState?.geo) return;
     if (phase !== 'open' && phase !== 'armed') return;
     socket.emit(SOCKET_EVENTS.BUZZ);
     if (phase === 'open') setPhase('waiting');
@@ -242,8 +281,20 @@ export default function Buzzer() {
         <PlayerFinal gameState={gameState} myId={myId} />
       )}
 
+      {phase !== 'join' && phase !== 'finished' && phase !== 'closed' && !gameState?.finalJeopardy && gameState?.geo && myId && (
+        <div className="geo-phone-question space-y-4">
+          <h1 className="text-2xl">Геовопрос · {gameState.activeQuestion?.value ?? gameState.geo.awardedValue} очков</h1>
+          {gameState.activeQuestion && <ContentBlocks blocks={gameState.activeQuestion.content} playbackKey={gameState.geo.questionId} />}
+          <HintList hints={gameState.revealedHints ?? []} playbackKey={`${gameState.geo.questionId}:${gameState.revealedHintCount}`} />
+          <GeoPlayer key={`${gameState.geo.questionId}:${myId}`} geo={gameState.geo} myId={myId} />
+          {gameState.geo.stage === 'revealed' && gameState.responseVisible && gameState.activeQuestion && <section className="retro-hint">
+            <h2 className="text-xl">Ответ</h2><ContentBlocks blocks={gameState.activeQuestion.answer} />
+          </section>}
+        </div>
+      )}
+
       {/* Daily Double wager — only the assigned contestant sees this */}
-      {phase !== 'join' && !gameState?.finalJeopardy && isDDWagering && gameState?.dailyDouble && (
+      {phase !== 'join' && !gameState?.geo && !gameState?.finalJeopardy && isDDWagering && gameState?.dailyDouble && (
         <DDPlayerWager dailyDouble={gameState.dailyDouble} />
       )}
 
@@ -278,7 +329,7 @@ export default function Buzzer() {
       )}
 
       {/* WAITING phase */}
-      {!gameState?.finalJeopardy && !isDDWagering && phase === 'waiting' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && !isDDWagering && phase === 'waiting' && (
         <div className="text-center">
           <p className="text-3xl font-black text-white mb-2">{name}</p>
           <p className="text-jeopardy-gold font-black text-2xl mb-8">
@@ -291,7 +342,7 @@ export default function Buzzer() {
       )}
 
       {/* ARMED phase — question is active but buzzer isn't open yet; pressing still reaches the server */}
-      {!gameState?.finalJeopardy && !isDDWagering && phase === 'armed' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && !isDDWagering && phase === 'armed' && (
         <div className="text-center">
           <p className="text-3xl font-black text-white mb-2">{name}</p>
           <p className="text-jeopardy-gold font-black text-2xl mb-8">
@@ -311,7 +362,7 @@ export default function Buzzer() {
       )}
 
       {/* LOCKED-OUT phase — pressed too early */}
-      {!gameState?.finalJeopardy && phase === 'locked-out' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && phase === 'locked-out' && (
         <div className="text-center flip-in">
           <div className="retro-buzzer-pad w-48 h-48 rounded-full bg-red-900 border-8 border-red-500 flex items-center justify-center mx-auto animate-pulse">
             <span className="text-red-300 text-2xl font-black">Рано!</span>
@@ -320,7 +371,7 @@ export default function Buzzer() {
       )}
 
       {/* OPEN phase — buzzer ready */}
-      {!gameState?.finalJeopardy && !isDDWagering && phase === 'open' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && !isDDWagering && phase === 'open' && (
         <div className="text-center">
           <p className="text-3xl font-black text-white mb-2">{name}</p>
           <p className="text-jeopardy-gold font-black text-2xl mb-8">
@@ -340,7 +391,7 @@ export default function Buzzer() {
       )}
 
       {/* WINNER phase */}
-      {!gameState?.finalJeopardy && phase === 'winner' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && phase === 'winner' && (
         <div className="text-center flip-in">
           <div className="text-6xl mb-4">⚡</div>
           <h2 className="text-4xl font-black text-jeopardy-gold mb-2" style={{ textShadow: '2px 2px 0 #000' }}>
@@ -351,7 +402,7 @@ export default function Buzzer() {
       )}
 
       {/* TOO LATE phase */}
-      {!gameState?.finalJeopardy && phase === 'too-late' && (
+      {!gameState?.geo && !gameState?.finalJeopardy && phase === 'too-late' && (
         <div className="text-center flip-in">
           <div className="text-6xl mb-4">❌</div>
           <h2 className="text-3xl font-black text-red-400 mb-2">Вас опередили!</h2>

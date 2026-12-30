@@ -46,6 +46,7 @@ export default function BoardGrid({
                 {q.isDailyDouble && !isAnswered && (
                   <span className="absolute top-1 right-1 bg-yellow-400 text-black text-[9px] font-black px-1 rounded leading-tight">СТАВКА</span>
                 )}
+                {q.kind === 'geo' && !isAnswered && <span className="absolute top-1 right-1 bg-yellow-400 text-black text-xs px-1">КАРТА</span>}
               </button>
             );
           })

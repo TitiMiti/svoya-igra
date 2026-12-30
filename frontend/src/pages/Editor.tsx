@@ -6,6 +6,8 @@ import FinalJeopardyEditor from '../components/final/FinalJeopardyEditor';
 import { hostFetch } from '../lib/hostAuth';
 import ContentBlockEditor from '../components/shared/ContentBlockEditor';
 import HintEditor from '../components/shared/HintEditor';
+import GeoPointPicker from '../components/geo/GeoPointPicker';
+import { isGeoPoint } from '@shared/geo';
 
 const API = '/api';
 
@@ -59,6 +61,12 @@ export default function Editor() {
   }, [boardId]);
 
   const save = useCallback(async (b: Board) => {
+    const invalidGeo = b.rounds.some(r => r.categories.some(category => category.questions.some(question =>
+      question.kind === 'geo' && (!isGeoPoint(question.geo?.target) || question.isDailyDouble))));
+    if (invalidGeo) {
+      alert('Для каждого геовопроса выберите правильную точку на карте или установите координаты. Геовопрос не может быть вопросом со ставкой.');
+      return false;
+    }
     setSaving(true);
     try {
       const response = await hostFetch(`${API}/boards/${b.id}`, {
@@ -310,6 +318,7 @@ export default function Editor() {
                           {q.isDailyDouble && (
                             <span className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-1 rounded">Ставка</span>
                           )}
+                          {q.kind === 'geo' && <span className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-1">Карта</span>}
                           {q.content.some(block => block.type !== 'text') && (
                             <span className="absolute bottom-1 right-1 text-xs">
                               Медиа
@@ -365,6 +374,22 @@ function QuestionEditor({
         </div>
 
         <div className="p-4 space-y-4">
+          <label className="block">Тип вопроса
+            <select className="input-field mt-1" value={question.kind ?? 'standard'} onChange={event => {
+              if (event.target.value === 'geo') onChange({ kind: 'geo', isDailyDouble: false });
+              else onChange({ kind: 'standard', geo: undefined });
+            }}>
+              <option value="standard">Обычный вопрос</option>
+              <option value="geo">Геовопрос — ближайшая точка</option>
+            </select>
+          </label>
+          {question.kind === 'geo' && <section className="retro-hint space-y-3" aria-label="Правильная точка геовопроса">
+            <h3 className="text-xl">Правильная точка</h3>
+            <p className="text-sm">Игроки одновременно выбирают место. Ближайшие ответы получают полную стоимость вопроса. Правильная точка скрыта до раскрытия результата.</p>
+            <GeoPointPicker label="Правильная точка" value={question.geo?.target ?? null}
+              onChange={target => onChange({ geo: target ? { target } : undefined })} />
+            {!question.geo?.target && <p className="text-red-700" role="status">Перед сохранением выберите правильную точку.</p>}
+          </section>}
           <ContentBlockEditor label="Вопрос" blocks={question.content} onChange={content => onChange({ content })} />
           <ContentBlockEditor label="Ответ" blocks={question.answer} onChange={answer => onChange({ answer })} />
           <HintEditor hints={question.hints} onChange={hints => onChange({ hints })} />
@@ -375,10 +400,12 @@ function QuestionEditor({
               type="checkbox"
               className="w-5 h-5 accent-yellow-400"
               checked={!!question.isDailyDouble}
+              disabled={question.kind === 'geo'}
               onChange={e => onChange({ isDailyDouble: e.target.checked })}
             />
             <span className="text-yellow-400 font-bold">Вопрос со ставкой</span>
           </label>
+          {question.kind === 'geo' && <p className="text-sm">Геовопрос доступен без ставки. Текст, медиа, ответ и подсказки работают как обычно.</p>}
         </div>
       </div>
     </div>

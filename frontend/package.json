@@ -8,10 +8,15 @@
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
-  "keywords": ["jeopardy", "game", "react"],
+  "keywords": [
+    "jeopardy",
+    "game",
+    "react"
+  ],
   "author": "Natah",
   "license": "MIT",
   "dependencies": {
+    "leaflet": "1.9.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.20.1",
@@ -19,6 +24,7 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^18.2.45",
     "@types/react-dom": "^18.2.18",
     "@vitejs/plugin-react": "^4.2.1",
