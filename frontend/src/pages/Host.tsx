@@ -25,6 +25,7 @@ export default function Host() {
   const navigate = useNavigate();
   const { gameState, setGameState, roomCode, setRoomCode, gameLog, addLog, clearLog } = useGameStore();
   const [board, setBoard] = useState<Board | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [activeQ, setActiveQ] = useState<Question | null>(null);
   const [addPlayerName, setAddPlayerName] = useState('');
   const [buzzWinner, setBuzzWinner] = useState<string | null>(null);
@@ -35,7 +36,13 @@ export default function Host() {
   const [tab, setTab] = useState<'players' | 'log' | 'stats'>('players');
 
   useEffect(() => {
-    hostFetch(`${API}/boards/${boardId}?host=1`).then(r => r.json()).then(setBoard);
+    hostFetch(`${API}/boards/${boardId}?host=1`)
+      .then(response => {
+        if (!response.ok) throw new Error('Не удалось открыть доску. Проверьте код ведущего и обновите страницу.');
+        return response.json();
+      })
+      .then(setBoard)
+      .catch(error => setLoadError(error instanceof Error ? error.message : 'Не удалось открыть доску.'));
 
     socket.on(SOCKET_EVENTS.GAME_STATE, (state: GameState) => {
       setGameState(state);
@@ -91,7 +98,7 @@ export default function Host() {
   }, [gameState?.activeQuestionId, board, gameState?.currentRoundIndex]);
 
   if (!board || !gameState || !roomCode) {
-    return <div className="flex items-center justify-center h-screen text-gray-400">Создаём игровую комнату…</div>;
+    return <div className="flex items-center justify-center h-screen text-gray-400">{loadError || 'Создаём игровую комнату…'}</div>;
   }
 
   const answered = new Set(gameState.answeredQuestions);

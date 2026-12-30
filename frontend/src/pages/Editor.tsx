@@ -41,6 +41,7 @@ export default function Editor() {
   const { boardId } = useParams<{ boardId: string }>();
   const navigate = useNavigate();
   const [board, setBoard] = useState<Board | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [roundIdx, setRoundIdx] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -49,8 +50,12 @@ export default function Editor() {
 
   useEffect(() => {
     hostFetch(`${API}/boards/${boardId}?host=1`)
-      .then(r => r.json())
-      .then(setBoard);
+      .then(r => {
+        if (!r.ok) throw new Error('Не удалось открыть доску. Проверьте код ведущего и обновите страницу.');
+        return r.json();
+      })
+      .then(setBoard)
+      .catch(error => setLoadError(error instanceof Error ? error.message : 'Не удалось открыть доску.'));
   }, [boardId]);
 
   const save = useCallback(async (b: Board) => {
@@ -73,7 +78,7 @@ export default function Editor() {
     }
   }, []);
 
-  if (!board) return <div className="flex items-center justify-center h-screen text-gray-400">Loading...</div>;
+  if (!board) return <div className="flex items-center justify-center h-screen text-gray-400">{loadError || 'Загрузка...'}</div>;
 
   const round = board.rounds[roundIdx] ?? board.rounds[0];
 
@@ -88,7 +93,7 @@ export default function Editor() {
   }
 
   function removeCategory(idx: number) {
-    if (!confirm('Remove this category?')) return;
+    if (!confirm('Удалить эту тему?')) return;
     updateRound(r => ({ ...r, categories: r.categories.filter((_, i) => i !== idx) }));
   }
 
@@ -138,7 +143,7 @@ export default function Editor() {
   function addRound() {
     const prev = board!.rounds[board!.rounds.length - 1];
     const pointValues = prev.pointValues.map(v => v * 2);
-    const name = board!.rounds.length === 1 ? 'Double Jeopardy!' : undefined;
+    const name = board!.rounds.length === 1 ? 'Второй раунд' : undefined;
     const rounds = [...board!.rounds, newRound(prev.categories.length, pointValues, name)];
     setBoard({ ...board!, rounds });
     setRoundIdx(rounds.length - 1);
@@ -162,7 +167,7 @@ export default function Editor() {
 
   function removeRound() {
     if (board!.rounds.length <= 1) return;
-    if (!confirm('Remove this round? This cannot be undone.')) return;
+    if (!confirm('Удалить этот раунд? Восстановить его не получится.')) return;
     const rounds = board!.rounds.filter((_, i) => i !== roundIdx);
     setBoard({ ...board!, rounds });
     setRoundIdx(Math.max(0, roundIdx - 1));
@@ -185,28 +190,28 @@ export default function Editor() {
     : null;
 
   return (
-    <div className="min-h-screen bg-jeopardy-dark flex flex-col">
+    <div className="retro-editor min-h-screen bg-jeopardy-dark flex flex-col">
       {/* Top bar */}
       <div className="bg-gray-900 border-b border-gray-700 px-4 py-3 flex items-center gap-4">
-        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">← Back</button>
+        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">← Назад</button>
         <input
           className="input-field max-w-sm text-lg font-bold"
           value={board.name}
           onChange={e => setBoard({ ...board, name: e.target.value })}
-          placeholder="Board name"
+          placeholder="Название игры"
         />
         <div className="ml-auto flex gap-3 items-center">
-          {saved && <span className="text-green-400 text-sm">✓ Saved</span>}
+          {saved && <span className="text-green-400 text-sm">✓ Сохранено</span>}
           <button
             className={`btn-ghost text-sm ${board.finalJeopardy ? 'bg-jeopardy-gold text-jeopardy-dark' : ''}`}
             onClick={() => setEditingFinal(true)}
           >
-            ⚡ Final Jeopardy{board.finalJeopardy ? ' ✓' : ''}
+            Финал{board.finalJeopardy ? ' ✓' : ''}
           </button>
           <button className="btn-primary" onClick={() => save(board)} disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? 'Сохранение...' : 'Сохранить'}
           </button>
-          <button className="btn-ghost" onClick={() => navigate(`/host/${board.id}`)}>▶ Host Game</button>
+          <button className="btn-ghost" onClick={() => navigate(`/host/${board.id}`)}>▶ Вести игру</button>
         </div>
       </div>
 
@@ -218,32 +223,32 @@ export default function Editor() {
             onClick={() => setRoundIdx(i)}
             className={`text-sm px-3 py-1 rounded font-bold transition-colors ${i === roundIdx ? 'bg-jeopardy-gold text-jeopardy-dark' : 'bg-gray-800 text-gray-400 hover:text-white'}`}
           >
-            {r.name || `Round ${i + 1}`}
+            {r.name || `Раунд ${i + 1}`}
           </button>
         ))}
-        <button className="text-sm text-gray-400 hover:text-white px-2" onClick={addRound}>+ Add round</button>
+        <button className="text-sm text-gray-400 hover:text-white px-2" onClick={addRound}>+ Добавить раунд</button>
         <div className="ml-auto flex gap-2 items-center">
           <input
             className="w-40 bg-gray-800 border border-gray-600 rounded px-2 py-1 text-sm text-white"
-            placeholder="Round name"
+            placeholder="Название раунда"
             value={round.name ?? ''}
             onChange={e => renameRound(e.target.value)}
           />
           <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => moveRound(-1)} disabled={roundIdx === 0}>←</button>
           <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => moveRound(1)} disabled={roundIdx === board.rounds.length - 1}>→</button>
-          <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => duplicateCurrentRound(false)}>Duplicate</button>
-          <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => duplicateCurrentRound(true)}>Duplicate ×2</button>
+          <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => duplicateCurrentRound(false)}>Копировать</button>
+          <button className="text-xs text-gray-400 hover:text-white px-2 py-1" onClick={() => duplicateCurrentRound(true)}>Копировать ×2</button>
           <button
             className="text-xs text-red-400 hover:text-red-200 px-2 py-1 disabled:opacity-30 disabled:cursor-not-allowed"
             onClick={removeRound}
             disabled={board.rounds.length <= 1}
-          >Remove round</button>
+          >Удалить раунд</button>
         </div>
       </div>
 
       {/* Point values row */}
       <div className="px-4 py-2 bg-gray-900 border-b border-gray-800 flex gap-2 items-center">
-        <span className="text-gray-400 text-sm mr-2">Point values:</span>
+        <span className="text-gray-400 text-sm mr-2">Цены вопросов:</span>
         {round.pointValues.map((v, i) => (
           <input
             key={i}
@@ -253,7 +258,7 @@ export default function Editor() {
             onChange={e => updatePointValue(i, Number(e.target.value))}
           />
         ))}
-        <button className="text-sm text-gray-400 hover:text-white ml-2" onClick={addRow}>+ Add row</button>
+        <button className="text-sm text-gray-400 hover:text-white ml-2" onClick={addRow}>+ Добавить строку</button>
       </div>
 
       {/* Board grid */}
@@ -269,7 +274,7 @@ export default function Editor() {
                         className="w-full bg-jeopardy-blue border-4 border-black text-jeopardy-gold font-black text-center py-3 px-2 uppercase text-sm focus:outline-none focus:border-jeopardy-gold"
                         value={cat.name}
                         onChange={e => updateCategoryName(ci, e.target.value)}
-                        placeholder="CATEGORY"
+                        placeholder="ТЕМА"
                       />
                       <button
                         className="absolute top-1 right-1 text-red-400 hover:text-red-200 text-xs"
@@ -303,7 +308,7 @@ export default function Editor() {
                         >
                           <span>{pv}</span>
                           {q.isDailyDouble && (
-                            <span className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-1 rounded">DD</span>
+                            <span className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-1 rounded">Ставка</span>
                           )}
                           {q.mediaType && (
                             <span className="absolute bottom-1 right-1 text-xs">
@@ -360,10 +365,10 @@ function QuestionEditor({
       form.append('file', prepareMediaUpload(file));
       const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+      if (!res.ok) throw new Error(data.error ?? 'Не удалось загрузить файл');
       onChange({ mediaType: data.mediaType, mediaUrl: data.url });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Upload failed');
+      alert(err instanceof Error ? err.message : 'Не удалось загрузить файл');
     } finally {
       setUploading(false);
     }
@@ -373,17 +378,17 @@ function QuestionEditor({
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-900 border-2 border-jeopardy-gold rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-gray-700">
-          <h2 className="text-xl font-bold text-jeopardy-gold">${question.value} Question</h2>
-          <button className="text-gray-400 hover:text-white text-2xl" onClick={onClose}>✕</button>
+          <h2 className="text-xl font-bold text-jeopardy-gold">Вопрос · {question.value}</h2>
+          <button className="text-gray-400 hover:text-white text-2xl" aria-label="Сохранить и закрыть" onClick={onClose}>✕</button>
         </div>
 
         <div className="p-4 space-y-4">
           {/* Clue */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Clue (shown to contestants)</label>
+            <label className="block text-sm text-gray-400 mb-1">Вопрос (виден игрокам)</label>
             <textarea
               className="input-field h-24 resize-none"
-              placeholder="This is the clue displayed on screen..."
+              placeholder="Текст вопроса на общем табло..."
               value={question.clue}
               onChange={e => onChange({ clue: e.target.value })}
             />
@@ -391,10 +396,10 @@ function QuestionEditor({
 
           {/* Response */}
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Response (correct answer)</label>
+            <label className="block text-sm text-gray-400 mb-1">Правильный ответ</label>
             <input
               className="input-field"
-              placeholder="What is...?"
+              placeholder="Ответ..."
               value={question.response}
               onChange={e => onChange({ response: e.target.value })}
             />
@@ -404,7 +409,7 @@ function QuestionEditor({
           <HintEditor hints={question.hints ?? []} onChange={hints => onChange({ hints })} />
 
           <div>
-            <label className="block text-sm text-gray-400 mb-2">Media (optional)</label>
+            <label className="block text-sm text-gray-400 mb-2">Медиа (необязательно)</label>
             <div className="flex gap-2 mb-3 flex-wrap">
               <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
                 {uploading ? 'Загрузка...' : '📁 Фото / видео / аудио'}
@@ -419,12 +424,12 @@ function QuestionEditor({
               <button
                 className="btn-ghost text-sm py-1 px-3"
                 onClick={() => onChange({ mediaType: 'youtube', mediaUrl: '' })}
-              >▶ YouTube URL</button>
+              >▶ Ссылка YouTube</button>
               {question.mediaUrl && (
                 <button
                   className="btn-danger text-sm py-1 px-3"
                   onClick={() => onChange({ mediaType: undefined, mediaUrl: undefined })}
-                >Remove Media</button>
+                >Удалить медиа</button>
               )}
             </div>
 
@@ -439,7 +444,7 @@ function QuestionEditor({
 
             {question.mediaType !== 'youtube' && <QuestionMedia mediaType={question.mediaType} mediaUrl={question.mediaUrl} />}
             {question.mediaUrl && question.mediaType === 'youtube' && (
-              <div className="mt-2 text-sm text-gray-400">YouTube video will be embedded during the game.</div>
+              <div className="mt-2 text-sm text-gray-400">Видео YouTube появится на табло во время игры.</div>
             )}
           </div>
 
@@ -451,7 +456,7 @@ function QuestionEditor({
               checked={!!question.isDailyDouble}
               onChange={e => onChange({ isDailyDouble: e.target.checked })}
             />
-            <span className="text-yellow-400 font-bold">Daily Double</span>
+            <span className="text-yellow-400 font-bold">Вопрос со ставкой</span>
           </label>
         </div>
       </div>
