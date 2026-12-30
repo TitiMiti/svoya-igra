@@ -98,8 +98,8 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
   assert.equal((await join(legacy, 'Legacy')).buzzSoundId, 'click');
   const otherPreset = await client();
   assert.equal((await join(otherPreset, 'Pop', 'pop')).buzzSoundId, 'pop');
-  await hostState(E.HOST_START);
-  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q1', isDailyDouble: false });
+  await hostState(E.HOST_START, {}, state => state.phase === 'playing');
+  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q1', isDailyDouble: false }, state => state.activeQuestionId === 'q1');
 
   const tooEarly = receive(first, E.BUZZ_LOCKED_OUT);
   first.emit(E.BUZZ);
@@ -135,15 +135,14 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
   assert.equal(recovered.player.id, alice.id);
   assert.equal(recovered.player.buzzSoundId, 'zap', 'rejoin must preserve the server choice');
   assert.equal(recovered.state.players.find(player => player.id === alice.id).buzzSoundId, 'zap');
-  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q1', isDailyDouble: false });
-  await hostState(E.HOST_ENABLE_BUZZER);
+  await hostState(E.HOST_SET_LOCKOUT, { ms: 0 });
+  await hostState(E.HOST_RESET_BUZZER, {}, state => state.buzzerState === 'open');
   const afterRejoin = receive(spectator, E.BUZZ_WINNER);
   reconnected.emit(E.BUZZ);
   assert.equal((await afterRejoin).buzzSoundId, 'zap');
 
   // Two clients attempt the same open window; only one initial winner is broadcast.
-  await hostState(E.HOST_OPEN_QUESTION, { questionId: 'q1', isDailyDouble: false });
-  await hostState(E.HOST_ENABLE_BUZZER);
+  await hostState(E.HOST_RESET_BUZZER, {}, state => state.buzzerState === 'open');
   const beforeRace = winners.length;
   const raced = receive(spectator, E.BUZZ_WINNER);
   const queueResult = receive([second, reconnected], E.BUZZ_QUEUED);
