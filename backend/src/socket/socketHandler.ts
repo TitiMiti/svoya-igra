@@ -90,6 +90,22 @@ export function registerSocketHandlers(io: Server) {
   startIdleSessionReaper(io);
 
   io.on('connection', (socket: Socket) => {
+    // Reject malformed public packets before destructuring in handlers. A bad
+    // phone/client request must not bring down everyone else's running room.
+    socket.use(([event, payload, ack], next) => {
+      if (event === SOCKET_EVENTS.BUZZ) return next();
+      const object = payload && typeof payload === 'object' && !Array.isArray(payload);
+      let valid = object && (ack === undefined || typeof ack === 'function');
+      if (event === SOCKET_EVENTS.PLAYER_JOIN) {
+        valid &&= typeof payload.name === 'string' && payload.name.trim().length > 0
+          && payload.name.length <= LIMITS.PLAYER_NAME_MAX && typeof payload.color === 'string'
+          && /^#[a-fA-F0-9]{6}$/.test(payload.color);
+      }
+      if (event === SOCKET_EVENTS.PLAYER_RENAME) valid &&= typeof payload.newName === 'string';
+      if (event === SOCKET_EVENTS.FJ_DRAFT || event === SOCKET_EVENTS.FJ_ANSWER) valid &&= typeof payload.text === 'string';
+      if (valid) next();
+      else socket.emit('error', { message: 'Некорректные данные запроса' });
+    });
     registerFinalHandlers(io, socket, socketPlayers);
 
     // ── HOST: create a game session ──────────────────────────────────────
