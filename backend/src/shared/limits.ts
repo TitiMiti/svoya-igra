@@ -8,4 +8,6 @@ export const LIMITS = {
   PLAYER_NAME_MAX: 32,
   // Max characters kept for a Final Jeopardy wager answer / in-progress draft.
   ANSWER_MAX: 200,
+  HINT_COUNT_MAX: 20,
+  HINT_LENGTH_MAX: 500,
 } as const;

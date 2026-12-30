@@ -1,5 +1,5 @@
 import type { FinalPublicState } from '../../types.js';
-import { sessions, resetBuzzerFields } from './state.js';
+import { sessions, resetBuzzerFields, resetQuestionFields } from './state.js';
 
 // Get/set the public Final Jeopardy sub-state on a session (used by finalJeopardy.ts).
 export function getFinalState(roomCode: string): FinalPublicState | null | undefined {
@@ -32,6 +32,7 @@ export function advanceRound(roomCode: string, roundCount: number): { ok: boolea
   if (session.currentRoundIndex >= roundCount - 1) return { ok: false, error: 'Already on the last round' };
 
   session.currentRoundIndex += 1;
+  resetQuestionFields(session);
   session.activeQuestionId = null;
   resetBuzzerFields(session, { buzzerState: 'idle', clearLockouts: true });
   session.dailyDoubleRevealed = false;

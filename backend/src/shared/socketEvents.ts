@@ -45,6 +45,7 @@ export const SOCKET_EVENTS = {
   HOST_OPEN_QUESTION: 'host:open-question',
   HOST_CLOSE_QUESTION: 'host:close-question',
   HOST_SHOW_RESPONSE: 'host:show-response',
+  HOST_REVEAL_HINT: 'host:reveal-hint',
   HOST_ENABLE_BUZZER: 'host:enable-buzzer',
   HOST_LOCK_BUZZER: 'host:lock-buzzer',
   HOST_RESET_BUZZER: 'host:reset-buzzer',

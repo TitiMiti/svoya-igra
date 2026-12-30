@@ -13,9 +13,10 @@ export interface Question {
   value: number;
   clue: string;
   response: string;
-  mediaType?: 'image' | 'video' | 'youtube';
+  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
   mediaUrl?: string;
   isDailyDouble?: boolean;
+  hints?: string[];
 }
 
 export interface Category {
@@ -28,7 +29,7 @@ export interface FinalJeopardyBoard {
   category: string;
   clue: string;
   response: string;
-  mediaType?: 'image' | 'video' | 'youtube';
+  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
   mediaUrl?: string;
   timerSeconds?: number;
 }
@@ -88,7 +89,7 @@ export interface FinalPublicState {
   stage: FinalStage;
   category: string | null;
   clue: string | null;
-  mediaType?: 'image' | 'video' | 'youtube';
+  mediaType?: 'image' | 'video' | 'youtube' | 'audio';
   mediaUrl?: string;
   deadline: number | null;
   serverNow: number;
@@ -128,6 +129,10 @@ export interface GameState {
   players: Player[];
   answeredQuestions: string[];
   activeQuestionId: string | null;
+  // Only the visible question/answer and revealed hints belong in public state.
+  activeQuestion: Question | null;
+  revealedHintCount: number;
+  revealedHints: string[];
   buzzerState: 'idle' | 'open' | 'locked';
   buzzedPlayerId: string | null;
   buzzedPlayerName: string | null;

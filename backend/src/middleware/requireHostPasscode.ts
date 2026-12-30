@@ -15,3 +15,8 @@ export function requireHostPasscode(req: Request, res: Response, next: NextFunct
   if (provided === HOST_PASSCODE) return next();
   res.status(401).json({ error: 'Invalid or missing host passcode' });
 }
+
+export function hasHostPasscode(req: Request): boolean {
+  const provided = req.header('X-Host-Passcode');
+  return !!provided && (!HOST_PASSCODE || provided === HOST_PASSCODE);
+}

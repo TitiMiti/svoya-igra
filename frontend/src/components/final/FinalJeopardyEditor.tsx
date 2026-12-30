@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { FinalJeopardyBoard } from '@shared/types';
 import { hostFetch } from '../../lib/hostAuth';
+import { MEDIA_ACCEPT, prepareMediaUpload } from '../../utils/media';
+import QuestionMedia from '../shared/QuestionMedia';
 
 export default function FinalJeopardyEditor({
   finalJeopardy, onSave, onRemove, onClose,
@@ -20,9 +22,9 @@ export default function FinalJeopardyEditor({
 
   async function handleFileUpload(file: File) {
     setUploading(true);
-    const form = new FormData();
-    form.append('file', file);
     try {
+      const form = new FormData();
+      form.append('file', prepareMediaUpload(file));
       const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Upload failed');
@@ -107,11 +109,11 @@ export default function FinalJeopardyEditor({
             <label className="block text-sm text-gray-400 mb-2">Media (optional)</label>
             <div className="flex gap-2 mb-3 flex-wrap">
               <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
-                {uploading ? 'Uploading...' : '📁 Upload Image/Video'}
+                {uploading ? 'Загрузка...' : '📁 Фото / видео / аудио'}
                 <input
                   type="file"
                   className="hidden"
-                  accept="image/*,video/*"
+                  accept={MEDIA_ACCEPT}
                   disabled={uploading}
                   onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
                 />
@@ -137,12 +139,7 @@ export default function FinalJeopardyEditor({
               />
             )}
 
-            {mediaUrl && mediaType === 'image' && (
-              <img src={mediaUrl} alt="preview" className="max-h-40 rounded border border-gray-600 mt-2" />
-            )}
-            {mediaUrl && mediaType === 'video' && (
-              <video src={mediaUrl} controls className="max-h-40 rounded border border-gray-600 mt-2 w-full" />
-            )}
+            {mediaType !== 'youtube' && <QuestionMedia mediaType={mediaType} mediaUrl={mediaUrl} />}
           </div>
         </div>
 

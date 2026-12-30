@@ -1,4 +1,4 @@
-import type { GameState } from '../../types.js';
+import type { GameState, Question } from '../../types.js';
 import { PERMANENT_LOCKOUT } from '../../types.js';
 
 export { PERMANENT_LOCKOUT };
@@ -9,6 +9,30 @@ export { PERMANENT_LOCKOUT };
 // own copy, since multiple groups need to read/mutate the same GameState
 // objects.
 export const sessions = new Map<string, GameState>();
+
+// Original answers and unrevealed hints never enter the broadcast GameState.
+export const questionSources = new Map<string, Question>();
+
+export function resetQuestionFields(session: GameState) {
+  questionSources.delete(session.roomCode);
+  session.activeQuestion = null;
+  session.revealedHintCount = 0;
+  session.revealedHints = [];
+}
+
+export function refreshPublicQuestion(session: GameState) {
+  const source = questionSources.get(session.roomCode);
+  const visible = source?.id === session.activeQuestionId && session.dailyDoubleRevealed &&
+    (!session.dailyDouble || session.dailyDouble.stage === 'ready') && !session.finalJeopardy;
+  session.revealedHints = visible ? (source.hints ?? []).slice(0, session.revealedHintCount) : [];
+  session.activeQuestion = visible ? {
+    id: source.id, value: source.value, clue: source.clue,
+    response: session.responseVisible ? source.response : '',
+    mediaType: source.mediaType, mediaUrl: source.mediaUrl,
+    isDailyDouble: source.isDailyDouble,
+    hints: [...session.revealedHints],
+  } : null;
+}
 
 // Internal-only bookkeeping: last time each room saw real activity. Kept as a
 // separate Map (rather than a field on GameState) because GameState is

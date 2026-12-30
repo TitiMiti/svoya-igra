@@ -238,8 +238,18 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── HOST: open a question ────────────────────────────────────────────
-    onHost(socket, SOCKET_EVENTS.HOST_OPEN_QUESTION, ({ roomCode, questionId, isDailyDouble, boardHighValue }: { roomCode: string; questionId: string; isDailyDouble: boolean; boardHighValue?: number }) => {
-      gm.openQuestion(roomCode, questionId, isDailyDouble);
+    onHost(socket, SOCKET_EVENTS.HOST_OPEN_QUESTION, async ({ roomCode, questionId }: { roomCode: string; questionId: string; isDailyDouble?: boolean; boardHighValue?: number }) => {
+      const current = gm.getSession(roomCode);
+      if (!current || current.phase !== 'playing' || current.activeQuestionId || current.finalJeopardy || typeof questionId !== 'string') return;
+      const board = await boardStorage.getBoard(current.boardId);
+      // Re-check after I/O: concurrent clicks must not replace an active question.
+      if (gm.getSession(roomCode) !== current || current.activeQuestionId || current.phase !== 'playing' || current.finalJeopardy) return;
+      const round = board?.rounds[current.currentRoundIndex];
+      const question = round?.categories.flatMap(c => c.questions).find(q => q.id === questionId);
+      if (!question || current.answeredQuestions.includes(questionId)) return;
+      const isDailyDouble = !!question.isDailyDouble;
+      const boardHighValue = Math.max(0, ...(round?.pointValues ?? []));
+      gm.openQuestion(roomCode, questionId, isDailyDouble, question);
       if (isDailyDouble) {
         const session = gm.getSession(roomCode);
         const lastCorrect = session?.lastCorrectPlayerId ?? null;
@@ -284,6 +294,16 @@ export function registerSocketHandlers(io: Server) {
     onHost(socket, SOCKET_EVENTS.HOST_SHOW_RESPONSE, ({ roomCode }: { roomCode: string }) => {
       gm.showResponse(roomCode);
       io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
+    });
+
+    onHost(socket, SOCKET_EVENTS.HOST_REVEAL_HINT, ({ roomCode, questionId, expectedCount }: { roomCode: string; questionId: string; expectedCount: number }, ack) => {
+      if (typeof questionId !== 'string' || !Number.isInteger(expectedCount) || expectedCount < 0) {
+        ack?.({ ok: false, error: 'Invalid hint parameters' });
+        return;
+      }
+      const result = gm.revealHint(roomCode, questionId, expectedCount);
+      ack?.(result);
+      if (result.ok) io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
     });
 
     // ── HOST: close/dismiss a question ───────────────────────────────────

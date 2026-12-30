@@ -1,16 +1,35 @@
-import type { BuzzEntry } from '../../types.js';
-import { sessions, resetBuzzerFields, PERMANENT_LOCKOUT } from './state.js';
+import type { BuzzEntry, Question } from '../../types.js';
+import { sessions, resetBuzzerFields, resetQuestionFields, refreshPublicQuestion, questionSources, PERMANENT_LOCKOUT } from './state.js';
 
 // ── Question lifecycle (buzzer-adjacent) ────────────────────────────────────
 
-export function openQuestion(roomCode: string, questionId: string, isDailyDouble: boolean): boolean {
+export function openQuestion(roomCode: string, questionId: string, isDailyDouble: boolean, question?: Question): boolean {
   const session = sessions.get(roomCode);
   if (!session) return false;
   session.activeQuestionId = questionId;
+  resetQuestionFields(session);
+  if (question) questionSources.set(roomCode, structuredClone(question));
   resetBuzzerFields(session, { buzzerState: 'idle', clearLockouts: true });
   session.dailyDoubleRevealed = !isDailyDouble; // DD starts unrevealed; regular questions start revealed
   session.responseVisible = false;
   return true;
+}
+
+export function revealHint(roomCode: string, questionId: string, expectedCount: number): { ok: boolean; error?: string } {
+  const session = sessions.get(roomCode);
+  if (!session) return { ok: false, error: 'Room not found' };
+  refreshPublicQuestion(session);
+  const source = questionSources.get(roomCode);
+  if (session.phase !== 'playing' || !session.activeQuestion || source?.id !== questionId || session.activeQuestionId !== questionId) {
+    return { ok: false, error: 'Question is not visible' };
+  }
+  if (!Number.isInteger(expectedCount) || expectedCount !== session.revealedHintCount) {
+    return { ok: false, error: 'Hint state changed; try again' };
+  }
+  if (session.revealedHintCount >= (source.hints?.length ?? 0)) return { ok: false, error: 'No more hints' };
+  session.revealedHintCount += 1;
+  refreshPublicQuestion(session);
+  return { ok: true };
 }
 
 export function showResponse(roomCode: string): boolean {
@@ -27,6 +46,7 @@ export function closeQuestion(roomCode: string): boolean {
     session.answeredQuestions.push(session.activeQuestionId);
   }
   session.activeQuestionId = null;
+  resetQuestionFields(session);
   resetBuzzerFields(session, { buzzerState: 'idle', clearLockouts: true });
   session.dailyDoubleRevealed = false;
   session.responseVisible = false;

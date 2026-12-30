@@ -15,7 +15,8 @@ import ActiveQuestionPanel from '../components/host/ActiveQuestionPanel';
 import PlayersTab from '../components/host/PlayersTab';
 import LogTab from '../components/host/LogTab';
 import StatsTab from '../components/host/StatsTab';
-import { getStoredPasscode } from '../lib/hostAuth';
+import QuestionHints from '../components/host/QuestionHints';
+import { getStoredPasscode, hostFetch } from '../lib/hostAuth';
 
 const API = '/api';
 
@@ -34,7 +35,7 @@ export default function Host() {
   const [tab, setTab] = useState<'players' | 'log' | 'stats'>('players');
 
   useEffect(() => {
-    fetch(`${API}/boards/${boardId}`).then(r => r.json()).then(setBoard);
+    hostFetch(`${API}/boards/${boardId}?host=1`).then(r => r.json()).then(setBoard);
 
     socket.on(SOCKET_EVENTS.GAME_STATE, (state: GameState) => {
       setGameState(state);
@@ -418,6 +419,7 @@ export default function Host() {
             ) : (
               <p className="text-gray-500 text-sm">Выберите стоимость вопроса на табло.</p>
             )}
+            {activeQ && gameState.activeQuestion && !gameState.finalJeopardy && <QuestionHints key={activeQ.id} roomCode={roomCode} questionId={activeQ.id} hints={activeQ.hints ?? []} revealedHintCount={gameState.revealedHintCount} />}
           </div>
 
           {/* Tab bar */}

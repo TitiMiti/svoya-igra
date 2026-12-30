@@ -8,7 +8,8 @@ import { playDailyDouble, playBuzzerReady, playBuzzIn, playQuestionOpen, playCor
 import FinalBoardScreen from '../components/final/FinalBoardScreen';
 import Leaderboard from '../components/shared/Leaderboard';
 import { getRound, isRoundComplete } from '../utils/rounds';
-import { getYouTubeEmbedUrl } from '../utils/media';
+import QuestionMedia from '../components/shared/QuestionMedia';
+import HintList from '../components/shared/HintList';
 import { formatMoney } from '../utils/format';
 import type { BuzzWinnerPayload } from '@shared/buzzSounds';
 import BoardSoundControls from '../components/shared/BoardSoundControls';
@@ -79,15 +80,13 @@ function BoardContent() {
   // Sync active question display + play DD sound
   useEffect(() => {
     if (!gameState || !board) return;
-    if (!gameState.activeQuestionId) { setShowQuestion(null); return; }
+    setShowQuestion(gameState.activeQuestion ?? null);
+    if (!gameState.activeQuestionId) { prevActiveId.current = null; return; }
     if (gameState.activeQuestionId === prevActiveId.current) return;
     prevActiveId.current = gameState.activeQuestionId;
-    const round = getRound(board, gameState);
-    const q = round.categories.flatMap(c => c.questions).find(q => q.id === gameState.activeQuestionId);
-    setShowQuestion(q ?? null);
-    if (q?.isDailyDouble) playDailyDouble();
-    else if (q) playQuestionOpen();
-  }, [gameState?.activeQuestionId, board, gameState?.currentRoundIndex]);
+    if (gameState.dailyDouble) playDailyDouble();
+    else playQuestionOpen();
+  }, [gameState, board]);
 
   if (roomClosed) {
     return (
@@ -123,7 +122,7 @@ function BoardContent() {
   const round = getRound(board, gameState);
   const roundComplete = isRoundComplete(board, gameState.answeredQuestions, gameState.currentRoundIndex);
   const isLastRound = gameState.currentRoundIndex >= board.rounds.length - 1;
-  const isDDSplash = showQuestion?.isDailyDouble && (
+  const isDDSplash = gameState.activeQuestionId && (
     !gameState.dailyDoubleRevealed || (gameState.dailyDouble != null && gameState.dailyDouble.stage !== 'ready')
   );
 
@@ -185,8 +184,8 @@ function BoardContent() {
       )}
 
       {/* Question overlay — shown after DD reveal or immediately for regular questions */}
-      {showQuestion && !isDDSplash && (
-        <div className="retro-question fixed inset-0 z-40 flex flex-col items-center justify-center p-8">
+      {showQuestion && !isDDSplash && !gameState.finalJeopardy && (
+        <div className="retro-question fixed inset-0 z-40 flex flex-col items-center justify-center p-8 overflow-y-auto">
           <div className="text-jeopardy-gold font-black text-2xl mb-4 tracking-widest">
             {showQuestion.value} очков
             {showQuestion.isDailyDouble && (
@@ -195,28 +194,15 @@ function BoardContent() {
           </div>
 
           {/* Media */}
-          {showQuestion.mediaType === 'image' && showQuestion.mediaUrl && (
-            <img src={showQuestion.mediaUrl} alt="clue" className="max-h-64 max-w-full object-contain mb-6 rounded" />
-          )}
-          {showQuestion.mediaType === 'video' && showQuestion.mediaUrl && (
-            <video src={showQuestion.mediaUrl} autoPlay controls className="max-h-64 max-w-2xl mb-6 rounded w-full" />
-          )}
-          {showQuestion.mediaType === 'youtube' && showQuestion.mediaUrl && (
-            <div className="mb-6 w-full max-w-2xl aspect-video">
-              <iframe
-                className="w-full h-full rounded"
-                src={getYouTubeEmbedUrl(showQuestion.mediaUrl)}
-                allow="autoplay; fullscreen"
-                allowFullScreen
-              />
-            </div>
-          )}
+          <QuestionMedia key={showQuestion.id} mediaType={showQuestion.mediaType} mediaUrl={showQuestion.mediaUrl} autoPlay />
 
           {/* Clue text */}
           <div className="text-white text-center text-3xl md:text-5xl font-black max-w-4xl leading-tight"
                style={{ textShadow: '2px 2px 0 #000' }}>
             {showQuestion.clue}
           </div>
+
+          <HintList hints={gameState.revealedHints ?? []} />
 
           {/* Answer — shown when host clicks "Show Answer" */}
           {gameState.responseVisible && (

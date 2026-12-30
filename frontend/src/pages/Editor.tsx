@@ -3,6 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import type { Board, Category, Question, FinalJeopardyBoard, Round } from '@shared/types';
 import FinalJeopardyEditor from '../components/final/FinalJeopardyEditor';
 import { hostFetch } from '../lib/hostAuth';
+import { MEDIA_ACCEPT, prepareMediaUpload } from '../utils/media';
+import QuestionMedia from '../components/shared/QuestionMedia';
+import HintEditor from '../components/shared/HintEditor';
 
 const API = '/api';
 
@@ -45,21 +48,29 @@ export default function Editor() {
   const [editingFinal, setEditingFinal] = useState(false);
 
   useEffect(() => {
-    fetch(`${API}/boards/${boardId}`)
+    hostFetch(`${API}/boards/${boardId}?host=1`)
       .then(r => r.json())
       .then(setBoard);
   }, [boardId]);
 
   const save = useCallback(async (b: Board) => {
     setSaving(true);
-    await hostFetch(`${API}/boards/${b.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(b),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    try {
+      const response = await hostFetch(`${API}/boards/${b.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(b),
+      });
+      if (!response.ok) throw new Error((await response.json()).error ?? 'Не удалось сохранить доску');
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+      return true;
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Не удалось сохранить доску');
+      return false;
+    } finally {
+      setSaving(false);
+    }
   }, []);
 
   if (!board) return <div className="flex items-center justify-center h-screen text-gray-400">Loading...</div>;
@@ -296,7 +307,7 @@ export default function Editor() {
                           )}
                           {q.mediaType && (
                             <span className="absolute bottom-1 right-1 text-xs">
-                              {q.mediaType === 'image' ? '🖼' : q.mediaType === 'video' ? '🎬' : '▶'}
+                              {q.mediaType === 'image' ? '🖼' : q.mediaType === 'video' ? '🎬' : q.mediaType === 'audio' ? '🔊' : '▶'}
                             </span>
                           )}
                         </button>
@@ -314,9 +325,10 @@ export default function Editor() {
       {/* Question editor panel */}
       {editingQuestion && activeQ && (
         <QuestionEditor
+          key={activeQ.id}
           question={activeQ}
           onChange={updates => updateQuestion(editingQuestion.catIdx, editingQuestion.qIdx, updates)}
-          onClose={() => { save(board); setEditingQuestion(null); }}
+          onClose={async () => { if (await save(board)) setEditingQuestion(null); }}
         />
       )}
 
@@ -343,9 +355,9 @@ function QuestionEditor({
 
   async function handleFileUpload(file: File) {
     setUploading(true);
-    const form = new FormData();
-    form.append('file', file);
     try {
+      const form = new FormData();
+      form.append('file', prepareMediaUpload(file));
       const res = await hostFetch('/api/media/upload', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Upload failed');
@@ -389,15 +401,17 @@ function QuestionEditor({
           </div>
 
           {/* Media */}
+          <HintEditor hints={question.hints ?? []} onChange={hints => onChange({ hints })} />
+
           <div>
             <label className="block text-sm text-gray-400 mb-2">Media (optional)</label>
             <div className="flex gap-2 mb-3 flex-wrap">
               <label className={`btn-ghost text-sm py-1 px-3 cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
-                {uploading ? 'Uploading...' : '📁 Upload Image/Video'}
+                {uploading ? 'Загрузка...' : '📁 Фото / видео / аудио'}
                 <input
                   type="file"
                   className="hidden"
-                  accept="image/*,video/*"
+                  accept={MEDIA_ACCEPT}
                   disabled={uploading}
                   onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
                 />
@@ -423,12 +437,7 @@ function QuestionEditor({
               />
             )}
 
-            {question.mediaUrl && question.mediaType === 'image' && (
-              <img src={question.mediaUrl} alt="preview" className="max-h-40 rounded border border-gray-600 mt-2" />
-            )}
-            {question.mediaUrl && question.mediaType === 'video' && (
-              <video src={question.mediaUrl} controls className="max-h-40 rounded border border-gray-600 mt-2 w-full" />
-            )}
+            {question.mediaType !== 'youtube' && <QuestionMedia mediaType={question.mediaType} mediaUrl={question.mediaUrl} />}
             {question.mediaUrl && question.mediaType === 'youtube' && (
               <div className="mt-2 text-sm text-gray-400">YouTube video will be embedded during the game.</div>
             )}

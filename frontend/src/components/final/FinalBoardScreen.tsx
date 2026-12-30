@@ -3,7 +3,7 @@ import type { GameState } from '@shared/types';
 import { useCountdown } from './useCountdown';
 import Leaderboard from '../shared/Leaderboard';
 import { playFinalJeopardy, playTick, playTimesUp, playReveal, playThinkingPulse, stopThinkingPulse } from '../../utils/sounds';
-import { getYouTubeEmbedUrl } from '../../utils/media';
+import QuestionMedia from '../shared/QuestionMedia';
 
 function CountdownRing({ remainingMs, totalMs }: { remainingMs: number; totalMs: number }) {
   const pct = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
@@ -104,17 +104,7 @@ export default function FinalBoardScreen({ gameState }: { gameState: GameState }
       {(fj.stage === 'clue' || fj.stage === 'answering') && (
         <div className="text-center max-w-4xl">
           <div className="text-jeopardy-gold font-black text-2xl mb-4 uppercase tracking-widest">{fj.category}</div>
-          {fj.mediaType === 'image' && fj.mediaUrl && (
-            <img src={fj.mediaUrl} alt="clue" className="max-h-64 max-w-full object-contain mb-6 rounded mx-auto" />
-          )}
-          {fj.mediaType === 'video' && fj.mediaUrl && (
-            <video src={fj.mediaUrl} autoPlay controls className="max-h-64 max-w-2xl mb-6 rounded w-full mx-auto" />
-          )}
-          {fj.mediaType === 'youtube' && fj.mediaUrl && (
-            <div className="mb-6 w-full max-w-2xl aspect-video mx-auto">
-              <iframe className="w-full h-full rounded" src={getYouTubeEmbedUrl(fj.mediaUrl)} allow="autoplay; fullscreen" allowFullScreen />
-            </div>
-          )}
+          <QuestionMedia mediaType={fj.mediaType} mediaUrl={fj.mediaUrl} autoPlay />
           <div className="text-white text-3xl md:text-5xl font-black leading-tight" style={{ textShadow: '2px 2px 0 #000' }}>
             {fj.clue}
           </div>
