@@ -85,10 +85,13 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
   const empty = await hostState(E.GET_STATE);
   assert.equal(empty.players.length, 0, 'invalid IDs must not create players');
 
+  const rejoinTokens = new Map();
   async function join(socket, name, buzzSoundId) {
     const joined = receive(socket, E.PLAYER_JOINED);
     socket.emit(E.PLAYER_JOIN, { roomCode, name, color: '#ffffff', ...(buzzSoundId === undefined ? {} : { buzzSoundId }) });
-    return (await joined).player;
+    const result = await joined;
+    rejoinTokens.set(result.player.id, result.rejoinToken);
+    return result.player;
   }
   const alice = await join(first, 'Alice', 'zap');
   const bob = await join(second, 'Bob', 'static');
@@ -130,7 +133,7 @@ test('presets, winner arbitration, early lockout, queue handoff, and rejoin use 
   first.disconnect();
   const reconnected = await client();
   const rejoined = receive(reconnected, E.PLAYER_JOINED);
-  reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: alice.id, buzzSoundId: 'pop' });
+  reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: alice.id, rejoinToken: rejoinTokens.get(alice.id), buzzSoundId: 'pop' });
   const recovered = await rejoined;
   assert.equal(recovered.player.id, alice.id);
   assert.equal(recovered.player.buzzSoundId, 'zap', 'rejoin must preserve the server choice');

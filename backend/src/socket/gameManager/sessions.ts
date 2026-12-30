@@ -2,7 +2,8 @@ import { randomUUID as uuidv4 } from 'crypto';
 import type { GameState, Player } from '../../types.js';
 import { LIMITS } from '../../shared/limits.js';
 import { DEFAULT_BUZZ_SOUND, isBuzzSoundId, type BuzzSoundId } from '../../shared/buzzSounds.js';
-import { sessions, lastActivityAt, resetBuzzerFields, resetQuestionFields, refreshPublicQuestion, questionSources } from './state.js';
+import { sessions, lastActivityAt, resetBuzzerFields, resetQuestionFields, refreshPublicQuestion, questionSources, geoSecrets } from './state.js';
+import { clearPlayerIdentities, removePlayerIdentity } from '../playerIdentity.js';
 
 // ── Session CRUD ─────────────────────────────────────────────────────────────
 
@@ -56,6 +57,8 @@ export function getSession(roomCode: string): GameState | undefined {
 export function deleteSession(roomCode: string) {
   sessions.delete(roomCode);
   questionSources.delete(roomCode);
+  geoSecrets.delete(roomCode);
+  clearPlayerIdentities(roomCode);
   lastActivityAt.delete(roomCode);
 }
 
@@ -95,6 +98,7 @@ export function removePlayer(roomCode: string, playerId: string) {
   const session = sessions.get(roomCode);
   if (!session) return;
   session.players = session.players.filter(p => p.id !== playerId);
+  removePlayerIdentity(roomCode, playerId);
 }
 
 export function renamePlayer(roomCode: string, playerId: string, newName: string): { ok: boolean; error?: string } {

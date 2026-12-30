@@ -56,7 +56,8 @@ try {
 
   const one = await connect(), two = await connect();
   const joinedOne = event(one, 'player:joined'); one.emit('player:join', { roomCode, name: 'Первый', color: '#00aaaa', buzzSoundId: 'click' });
-  const first = (await joinedOne).player;
+  const firstJoin = await joinedOne;
+  const first = firstJoin.player;
   const joinedTwo = event(two, 'player:joined'); two.emit('player:join', { roomCode, name: 'Второй', color: '#0000aa' }); await joinedTwo;
   await act('host:start', {}, state => state.phase === 'playing');
   await act('host:open-question', { questionId: 'q1', isDailyDouble: false }, state => state.activeQuestionId === 'q1');
@@ -85,7 +86,7 @@ try {
 
   one.disconnect();
   const again = await connect();
-  observed = event(again, 'player:joined'); again.emit('player:rejoin', { roomCode, playerId: first.id });
+  observed = event(again, 'player:joined'); again.emit('player:rejoin', { roomCode, playerId: first.id, rejoinToken: firstJoin.rejoinToken });
   const rejoined = (await observed).player;
   assert.equal(rejoined.id, first.id); assert.equal(rejoined.buzzSoundId, first.buzzSoundId); assert.equal(rejoined.score, 100);
   await act('host:show-response', {}, state => state.responseVisible);

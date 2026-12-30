@@ -1,4 +1,4 @@
-import type { GameState, Question } from '../../types.js';
+import type { GameState, Question, GeoPoint } from '../../types.js';
 import { PERMANENT_LOCKOUT } from '../../types.js';
 
 export { PERMANENT_LOCKOUT };
@@ -12,9 +12,13 @@ export const sessions = new Map<string, GameState>();
 
 // Original answers and unrevealed hints never enter the broadcast GameState.
 export const questionSources = new Map<string, Question>();
+// Never broadcast this map or attach it to the shared GameState.
+export const geoSecrets = new Map<string, { questionId: string; target: GeoPoint; guesses: Map<string, GeoPoint> }>();
 
 export function resetQuestionFields(session: GameState) {
   questionSources.delete(session.roomCode);
+  geoSecrets.delete(session.roomCode);
+  session.geo = null;
   session.activeQuestion = null;
   session.revealedHintCount = 0;
   session.revealedHints = [];
@@ -27,8 +31,9 @@ export function refreshPublicQuestion(session: GameState) {
   session.revealedHints = visible ? (source.hints ?? []).slice(0, session.revealedHintCount) : [];
   session.activeQuestion = visible ? {
     id: source.id, value: source.value, content: source.content,
-    answer: session.responseVisible ? source.answer : [],
+    answer: session.responseVisible && (!session.geo || session.geo.stage === 'revealed') ? source.answer : [],
     isDailyDouble: source.isDailyDouble,
+    ...(source.kind !== undefined ? { kind: source.kind } : {}),
     hints: [...session.revealedHints],
   } : null;
 }

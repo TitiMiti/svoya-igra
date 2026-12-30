@@ -174,7 +174,7 @@ test('Socket.IO reveals only the next hint, rejects players/stale requests, reco
   const playerSocket = await client();
   const joined = receive(playerSocket, E.PLAYER_JOINED);
   playerSocket.emit(E.PLAYER_JOIN, { roomCode, name: 'Player', color: '#ffffff' });
-  const { player } = await joined;
+  const { player, rejoinToken } = await joined;
   await action(host, roomCode, E.HOST_START);
   let current = await action(host, roomCode, E.HOST_OPEN_QUESTION, { questionId: 'audio-question', isDailyDouble: true, boardHighValue: 99999 });
   assert.equal(current.dailyDouble, null, 'DD status comes from server question, not client flag');
@@ -197,7 +197,7 @@ test('Socket.IO reveals only the next hint, rejects players/stale requests, reco
   playerSocket.disconnect();
   const reconnected = await client();
   const rejoined = receive(reconnected, E.PLAYER_JOINED);
-  reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: player.id });
+  reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: player.id, rejoinToken });
   const restored = (await rejoined).state;
   assert.deepEqual(restored.revealedHints.map(text), ['FIRST HINT']);
   assert(!JSON.stringify(restored).includes('SECRET'));
@@ -326,7 +326,7 @@ test('mixed question, answer and hints stay private until reveal, survive rejoin
   const { roomCode } = await next;
   next = receive(observer, E.GAME_STATE); observer.emit(E.BOARD_JOIN, { roomCode }); await next;
   next = receive(playerSocket, E.PLAYER_JOINED); playerSocket.emit(E.PLAYER_JOIN, { roomCode, name: 'Mixed player', color: '#ffffff', buzzSoundId: 'zap' });
-  const { player } = await next;
+  const { player, rejoinToken } = await next;
   await action(host, roomCode, E.HOST_START);
   let current = await action(host, roomCode, E.HOST_OPEN_QUESTION, { questionId: 'mixed' });
   assert.deepEqual(current.activeQuestion.content, mixed('question'));
@@ -340,7 +340,7 @@ test('mixed question, answer and hints stay private until reveal, survive rejoin
   assert.deepEqual(current.revealedHints, [mixed('hint-one')]);
   assert(!JSON.stringify(current).includes('SECRET'));
   playerSocket.disconnect(); const reconnected = await client();
-  next = receive(reconnected, E.PLAYER_JOINED); reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: player.id });
+  next = receive(reconnected, E.PLAYER_JOINED); reconnected.emit(E.PLAYER_REJOIN, { roomCode, playerId: player.id, rejoinToken });
   current = (await next).state;
   assert.deepEqual(current.revealedHints, [mixed('hint-one')]);
   assert.equal(current.players[0].buzzSoundId, 'zap');

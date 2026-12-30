@@ -6,6 +6,8 @@ import { onHost } from './hostAuth.js';
 import { SOCKET_EVENTS } from '../shared/socketEvents.js';
 import { LIMITS } from '../shared/limits.js';
 import { DEFAULT_BUZZ_SOUND, isBuzzSoundId } from '../shared/buzzSounds.js';
+import { isGeoPoint } from '../shared/geo.js';
+import { issuePlayerIdentity, validPlayerIdentity } from './playerIdentity.js';
 
 // Track which socket owns which player in which room
 const socketPlayers = new Map<string, { roomCode: string; playerId: string; playerName: string }>();
@@ -148,7 +150,8 @@ export function registerSocketHandlers(io: Server) {
       if (!player) return socket.emit('error', { message: 'Could not join room' });
       socketPlayers.set(socket.id, { roomCode, playerId: player.id, playerName: name });
       socket.join(roomCode);
-      socket.emit(SOCKET_EVENTS.PLAYER_JOINED, { player, state: gm.getSession(roomCode) });
+      const rejoinToken = issuePlayerIdentity(roomCode, player.id);
+      socket.emit(SOCKET_EVENTS.PLAYER_JOINED, { player, state: gm.getSession(roomCode), rejoinToken });
       io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
     });
 
@@ -167,14 +170,34 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── PLAYER: rejoin after reconnect (e.g. phone screen locked) ────────
-    socket.on(SOCKET_EVENTS.PLAYER_REJOIN, ({ roomCode, playerId }: { roomCode: string; playerId: string }) => {
+    socket.on(SOCKET_EVENTS.PLAYER_REJOIN, ({ roomCode, playerId, rejoinToken }: { roomCode: string; playerId: string; rejoinToken?: unknown }) => {
       const session = gm.getSession(roomCode);
       if (!session) return socket.emit('error', { message: 'Room not found' });
+      if (!validPlayerIdentity(roomCode, playerId, rejoinToken)) return socket.emit('error', { message: 'Не удалось восстановить вход игрока. Откройте ссылку комнаты и войдите заново' });
       const player = session.players.find(p => p.id === playerId);
       if (!player) return socket.emit('error', { message: 'Player no longer in this game' });
       socketPlayers.set(socket.id, { roomCode, playerId: player.id, playerName: player.name });
       socket.join(roomCode);
-      socket.emit(SOCKET_EVENTS.PLAYER_JOINED, { player, state: session });
+      socket.emit(SOCKET_EVENTS.PLAYER_JOINED, { player, state: session, rejoinToken });
+    });
+
+    socket.on(SOCKET_EVENTS.GEO_SUBMIT, ({ questionId, point }: { questionId?: unknown; point?: unknown }, ack?: (result: { ok: boolean; error?: string; alreadySubmitted?: boolean }) => void) => {
+      const info = socketPlayers.get(socket.id);
+      if (!info) { ack?.({ ok: false, error: 'Сначала войдите в комнату как игрок' }); return; }
+      const result = gm.submitGeoGuess(info.roomCode, info.playerId, questionId, point);
+      ack?.(result);
+      if (result.ok) io.to(info.roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(info.roomCode));
+    });
+
+    socket.on(SOCKET_EVENTS.GEO_GET_OWN, ({ questionId }: { questionId?: unknown }, ack?: (result: { ok: boolean; error?: string; point: { lat: number; lng: number } | null; submitted: boolean }) => void) => {
+      const info = socketPlayers.get(socket.id);
+      ack?.(info ? gm.ownGeoGuess(info.roomCode, info.playerId, questionId) : { ok: false, error: 'Сначала войдите в комнату как игрок', point: null, submitted: false });
+    });
+
+    onHost(socket, SOCKET_EVENTS.HOST_GEO_CLOSE, ({ roomCode, questionId }: { roomCode: string; questionId?: unknown }, ack) => {
+      const result = gm.closeGeoQuestion(roomCode, questionId);
+      ack?.(result);
+      if (result.ok) io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
     });
 
     // ── PLAYER: buzz in ──────────────────────────────────────────────────
@@ -213,7 +236,7 @@ export function registerSocketHandlers(io: Server) {
 
     // ── HOST: open buzzer ────────────────────────────────────────────────
     onHost(socket, SOCKET_EVENTS.HOST_ENABLE_BUZZER, ({ roomCode }: { roomCode: string }) => {
-      gm.enableBuzzer(roomCode);
+      if (!gm.enableBuzzer(roomCode)) return;
       buzzOpenedAt.set(roomCode, Date.now());
       startAutoLockTimer(io, roomCode);
       io.to(roomCode).emit(SOCKET_EVENTS.BUZZER_OPEN);
@@ -222,7 +245,7 @@ export function registerSocketHandlers(io: Server) {
 
     // ── HOST: reset buzzer (allow re-buzz) ───────────────────────────────
     onHost(socket, SOCKET_EVENTS.HOST_RESET_BUZZER, ({ roomCode }: { roomCode: string }) => {
-      gm.resetBuzzer(roomCode);
+      if (!gm.resetBuzzer(roomCode)) return;
       buzzOpenedAt.set(roomCode, Date.now());
       startAutoLockTimer(io, roomCode);
       io.to(roomCode).emit(SOCKET_EVENTS.BUZZER_OPEN);
@@ -247,9 +270,14 @@ export function registerSocketHandlers(io: Server) {
       const round = board?.rounds[current.currentRoundIndex];
       const question = round?.categories.flatMap(c => c.questions).find(q => q.id === questionId);
       if (!question || current.answeredQuestions.includes(questionId)) return;
+      if (question.kind === 'geo' && (!isGeoPoint(question.geo?.target) || question.isDailyDouble || !Number.isSafeInteger(question.value) || question.value <= 0)) {
+        socket.emit('error', { message: 'В геовопросе не настроена правильная точка или цена. Исправьте вопрос в редакторе' });
+        return;
+      }
       const isDailyDouble = !!question.isDailyDouble;
       const boardHighValue = Math.max(0, ...(round?.pointValues ?? []));
       gm.openQuestion(roomCode, questionId, isDailyDouble, question);
+      if (question.kind === 'geo') gm.startGeoQuestion(roomCode);
       if (isDailyDouble) {
         const session = gm.getSession(roomCode);
         const lastCorrect = session?.lastCorrectPlayerId ?? null;
@@ -311,6 +339,12 @@ export function registerSocketHandlers(io: Server) {
     // was the last one AND the board has no Final Jeopardy configured — with
     // FJ, or on an earlier round, the host is prompted client-side instead.
     onHost(socket, SOCKET_EVENTS.HOST_CLOSE_QUESTION, async ({ roomCode }: { roomCode: string }) => {
+      const activeGeo = gm.getSession(roomCode)?.geo;
+      if (activeGeo?.stage === 'collecting') {
+        gm.closeGeoQuestion(roomCode, activeGeo.questionId);
+        io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
+        return;
+      }
       cancelAutoLockTimer(roomCode);
       buzzOpenedAt.delete(roomCode);
       gm.closeQuestion(roomCode);
@@ -398,6 +432,7 @@ export function registerSocketHandlers(io: Server) {
     // ── HOST: remove a player ────────────────────────────────────────────
     onHost(socket, SOCKET_EVENTS.HOST_REMOVE_PLAYER, ({ roomCode, playerId }: { roomCode: string; playerId: string }) => {
       gm.removePlayer(roomCode, playerId);
+      gm.completeGeoIfReady(roomCode);
       io.to(roomCode).emit(SOCKET_EVENTS.GAME_STATE, gm.getSession(roomCode));
     });
 
@@ -481,8 +516,9 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── REQUEST state (any client) ───────────────────────────────────────
-    socket.on(SOCKET_EVENTS.GET_STATE, ({ roomCode }: { roomCode: string }) => {
+    socket.on(SOCKET_EVENTS.GET_STATE, ({ roomCode }: { roomCode: string }, ack?: (state: ReturnType<typeof gm.getSession> | null) => void) => {
       const session = gm.getSession(roomCode);
+      ack?.(session ?? null);
       if (session) socket.emit(SOCKET_EVENTS.GAME_STATE, session);
     });
 

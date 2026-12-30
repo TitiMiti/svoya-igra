@@ -34,7 +34,7 @@ export function revealHint(roomCode: string, questionId: string, expectedCount: 
 
 export function showResponse(roomCode: string): boolean {
   const session = sessions.get(roomCode);
-  if (!session) return false;
+  if (!session || session.geo?.stage === 'collecting') return false;
   session.responseVisible = true;
   return true;
 }
@@ -56,14 +56,14 @@ export function closeQuestion(roomCode: string): boolean {
 
 export function enableBuzzer(roomCode: string): boolean {
   const session = sessions.get(roomCode);
-  if (!session) return false;
+  if (!session || session.geo) return false;
   resetBuzzerFields(session, { buzzerState: 'open' });
   return true;
 }
 
 export function resetBuzzer(roomCode: string): boolean {
   const session = sessions.get(roomCode);
-  if (!session) return false;
+  if (!session || session.geo) return false;
   resetBuzzerFields(session, { buzzerState: 'open' });
   return true;
 }
@@ -81,11 +81,13 @@ export type BuzzOutcome = 'won' | 'early' | 'locked-out' | 'ignored' | 'queued';
 
 export function recordBuzz(roomCode: string, playerId: string, playerName: string, buzzOpenedAt: number | null): BuzzOutcome {
   const session = sessions.get(roomCode);
-  if (!session) return 'ignored';
+  if (!session || session.geo) return 'ignored';
   if (!session.activeQuestionId || session.phase === 'finished') return 'ignored';
 
   const now = Date.now();
   const player = session.players.find(p => p.id === playerId);
+
+  if (!player) return 'ignored';
 
   if (session.buzzerState === 'idle') {
     if (session.settings.lockoutMs > 0) {
@@ -159,14 +161,14 @@ export function setLockoutMs(roomCode: string, ms: number): boolean {
 // invoke it when an `outcome` is present.
 export function validateScoreEligibility(roomCode: string, playerId: string, isDailyDouble: boolean): boolean {
   const session = sessions.get(roomCode);
-  if (!session) return false;
+  if (!session || session.geo) return false;
   if (isDailyDouble) return playerId === session.dailyDouble?.playerId;
   return playerId === session.buzzedPlayerId;
 }
 
 export function markWrongAndReopen(roomCode: string, playerId: string, delta: number): boolean {
   const session = sessions.get(roomCode);
-  if (!session) return false;
+  if (!session || session.geo) return false;
   // Reject stale/duplicate/mismatched emits: only the currently-buzzed-in
   // player can be marked wrong. Does not mutate state on mismatch.
   if (playerId !== session.buzzedPlayerId) return false;
