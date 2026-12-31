@@ -7,8 +7,10 @@ work="$desktop_root/.runtime/ffmpeg-build"
 mkdir -p "$work" "$desktop_root/.runtime/bin" "$desktop_root/.runtime/notices/ffmpeg"
 tar --no-same-owner -xf "$desktop_root/.runtime/sources/ffmpeg-$version.tar.xz" -C "$work"
 cd "$work/ffmpeg-$version"
-extra=()
-case "${OSTYPE:-}" in msys*|cygwin*) extra+=(--target-os=mingw32 --extra-ldflags=-static) ;; esac
+# Empty positional parameters are safe with nounset in macOS Bash 3.2; an
+# empty array expansion is not. Keep these native flags separate arguments.
+set --
+case "${OSTYPE:-}" in msys*|cygwin*) set -- --target-os=mingw32 --extra-ldflags=-static ;; esac
 # Separate LGPL executable, no GPL/nonfree/external autodetected libraries.
 # No network URL demuxing, encoders or muxers are needed for validation.
 # zlib is the system SDK lib on Unix and statically linked on Windows.
@@ -17,7 +19,7 @@ case "${OSTYPE:-}" in msys*|cygwin*) extra+=(--target-os=mingw32 --extra-ldflags
   --disable-x86asm --disable-programs --enable-ffprobe --enable-small \
   --disable-avdevice --disable-avfilter --disable-swscale \
   --disable-encoders --disable-muxers --disable-hwaccels --enable-zlib \
-  --disable-shared --enable-static "${extra[@]}"
+  --disable-shared --enable-static "$@"
 make -j"${FFMPEG_JOBS:-4}" ffprobe
 extension=''
 if [[ -f ffprobe.exe ]]; then extension='.exe'; fi
