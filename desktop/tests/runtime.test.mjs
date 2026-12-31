@@ -64,6 +64,24 @@ test('initialization refuses to adopt existing unmarked data and never adds a cl
   } finally { await fs.rm(directory, { recursive: true, force: true }); }
 });
 
+test('pre-spawn failures identify resource and credential stages without exposing private error text in public state', async () => {
+  const root = await fs.mkdtemp(path.resolve('.context/startup diagnostics with spaces '));
+  const resources = path.join(root, 'resources');
+  const runtime = new GameRuntime({ executable: process.execPath, bootstrap: path.join(root, 'unused.mjs'), resources, dataDir: path.join(root, 'private data'), loadCredentials: async () => { throw Object.assign(new Error('private credential output'), { code: 'DESKTOP_IDENTITY_PARSE_FAILED' }); } });
+  try {
+    await assert.rejects(runtime.start(), error => error.code === 'ENOENT' && error.desktopStartupStage === 'backend-resources');
+    await fs.mkdir(path.join(resources, 'backend', 'dist'), { recursive: true });
+    await fs.mkdir(path.join(resources, 'backend', 'public'), { recursive: true });
+    await fs.mkdir(path.join(resources, 'bin'));
+    await fs.writeFile(path.join(resources, 'backend', 'dist', 'index.js'), 'unused fixture');
+    await fs.writeFile(path.join(resources, 'backend', 'public', 'index.html'), 'unused fixture');
+    await fs.writeFile(path.join(resources, 'bin', process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe'), 'unused fixture');
+    await assert.rejects(runtime.start(), error => error.code === 'DESKTOP_IDENTITY_PARSE_FAILED' && error.desktopStartupStage === 'backend-credentials');
+    assert.equal(runtime.status, 'stopped'); assert.equal(runtime.child, null); assert.equal(runtime.passcode, null);
+    assert(!JSON.stringify(runtime.snapshot()).includes('private credential output'));
+  } finally { await runtime.stop(); await fs.rm(root, { recursive: true, force: true }); }
+});
+
 test('owned child uses packaged-style paths with spaces, skips occupied port, stops, restarts, and keeps its credential private', { timeout: 15000 }, async () => {
   const root = await fs.mkdtemp(path.resolve('.context/runtime with spaces '));
   const resources = path.join(root, 'resources');

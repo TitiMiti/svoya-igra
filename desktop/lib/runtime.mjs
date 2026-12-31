@@ -15,7 +15,7 @@ export async function freePort(preferred, host = '127.0.0.1') {
     });
     if (available) return port;
   }
-  throw new Error('Порты игры заняты. Закройте другую копию игры и повторите запуск.');
+  throw Object.assign(new Error('Порты игры заняты. Закройте другую копию игры и повторите запуск.'), { code: 'DESKTOP_PORTS_UNAVAILABLE' });
 }
 export class GameRuntime extends EventEmitter {
   constructor({ executable, bootstrap, resources, dataDir, loadCredentials, build = 'desktop' }) {
@@ -27,15 +27,19 @@ export class GameRuntime extends EventEmitter {
   async start({ preferredPort = 3001, network = null } = {}) {
     if (this.status !== 'stopped') throw new Error('Игра уже запускается или работает.');
     this.status = 'starting'; this.changed();
+    let startupStage = 'backend-resources';
     try {
       const entry = path.join(this.resources, 'backend', 'dist', 'index.js');
       const ffprobe = path.join(this.resources, 'bin', process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe');
       await Promise.all([access(entry), access(ffprobe), access(path.join(this.resources, 'backend', 'public', 'index.html'))]);
+      startupStage = 'backend-credentials';
       this.passcode = (await this.loadCredentials(this.dataDir)).passcode;
       this.network = network;
       for (let attempt = 0; attempt < 3; attempt++) {
+        startupStage = 'backend-port';
         this.port = await freePort(preferredPort + attempt, network ? '0.0.0.0' : '127.0.0.1');
         const instanceId = randomUUID();
+        startupStage = 'backend-spawn';
         const child = spawn(this.executable, [this.bootstrap, entry], {
           cwd: this.dataDir, windowsHide: true,
           env: childEnvironment({ dataDir: this.dataDir, port: this.port, network, passcode: this.passcode, ffprobe, instanceId, build: this.build }),
@@ -47,6 +51,7 @@ export class GameRuntime extends EventEmitter {
         child.stdout?.resume(); child.stderr?.resume();
         this.exited = new Promise(resolve => child.once('close', resolve));
         try {
+          startupStage = 'backend-readiness';
           await new Promise((resolve, reject) => {
             const timeout = setTimeout(() => reject(Object.assign(new Error('Игра не запустилась за 30 секунд.'), { code: 'DESKTOP_READY_TIMEOUT' })), 30000);
             const finish = error => {
@@ -73,7 +78,10 @@ export class GameRuntime extends EventEmitter {
           throw error;
         }
       }
-    } catch (error) { this.status = 'stopped'; this.port = null; this.passcode = null; this.child = null; this.changed(); throw error; }
+    } catch (error) {
+      if (error && typeof error === 'object') error.desktopStartupStage = startupStage;
+      this.status = 'stopped'; this.port = null; this.passcode = null; this.child = null; this.changed(); throw error;
+    }
   }
   async terminate(child) {
     if (!child || child.exitCode !== null || child.signalCode) return;

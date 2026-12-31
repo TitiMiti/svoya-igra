@@ -21,7 +21,7 @@ async function reportFailure() {
   console.error(JSON.stringify(safe));
   await fs.writeFile(path.join(release, `smoke-failure-${process.platform}-${process.arch}.json`), JSON.stringify(safe, null, 2));
 }
-async function macMinimumVersion(install) {
+async function macMinimumVersion(install, inspection) {
   const capture = promisify(execFile);
   const { stdout } = await capture('plutil', ['-extract', 'LSMinimumSystemVersion', 'raw', '-o', '-', path.join(install, 'Contents', 'Info.plist')]);
   const advertised = stdout.trim();
@@ -31,6 +31,7 @@ async function macMinimumVersion(install) {
     return major * 1000000 + minor * 1000 + patch;
   };
   let bundled = '0', machFiles = 0;
+  await fs.mkdir(inspection);
   const magic = new Set([0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca]);
   async function inspect(directory) {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -42,7 +43,14 @@ async function macMinimumVersion(install) {
       let bytesRead;
       try { ({ bytesRead } = await handle.read(header, 0, 4, 0)); } finally { await handle.close(); }
       if (bytesRead !== 4 || !magic.has(header.readUInt32BE())) continue;
-      const { stdout: commands } = await capture('otool', ['-l', file], { maxBuffer: 2 * 1024 * 1024 });
+      // otool parses a final "(GPU)" as an archive member even with execFile.
+      // Inspect a byte-for-byte copy with a plain basename; never alter or skip
+      // the installed Mach-O, including Electron's helper executables.
+      const copy = path.join(inspection, `macho-${machFiles}`);
+      await fs.copyFile(file, copy);
+      let commands;
+      try { ({ stdout: commands } = await capture('otool', ['-l', copy], { maxBuffer: 2 * 1024 * 1024 })); }
+      finally { await fs.rm(copy, { force: true }); }
       let found = false;
       for (const command of commands.split(/Load command \d+/)) {
         const minimum = /\bcmd LC_BUILD_VERSION\b/.test(command) ? command.match(/^\s*minos ([\d.]+)\s*$/m)?.[1] : /\bcmd LC_VERSION_MIN_MACOSX\b/.test(command) ? command.match(/^\s*version ([\d.]+)\s*$/m)?.[1] : null;
@@ -53,6 +61,7 @@ async function macMinimumVersion(install) {
     }
   }
   await inspect(install);
+  await fs.rmdir(inspection);
   console.log(JSON.stringify({ macMinimumSystemVersion: advertised, macBundledMinimum: bundled, machFiles }));
   assert(machFiles >= 2, 'Expected bundled Electron and ffprobe Mach-O files');
   assert.equal(advertised, '15.0');
@@ -106,7 +115,7 @@ assert(report.ok, JSON.stringify(report));
 assert(report.packaged); assert(report.resources.includes(install));
 report.checks.unmarkedDataRefusal = true;
 if (process.platform === 'darwin') {
-  const minimum = await macMinimumVersion(install);
+  const minimum = await macMinimumVersion(install, path.join(fixture, 'mach-o-inspection'));
   report.macMinimumSystemVersion = minimum.advertised; report.macBundledMinimum = minimum.bundled;
   report.checks.macMinimumVersion = true;
 }

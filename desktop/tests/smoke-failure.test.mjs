@@ -9,4 +9,5 @@ test('smoke diagnostics preserve known stage and code without raw credentials, p
   assert(!JSON.stringify(safe).includes(secret));
   assert.deepEqual(sanitizeSmokeFailure({ error: secret, stage: secret, code: secret }), { ok: false, error: 'Installed application smoke failed', stage: 'unknown' });
   assert.deepEqual(sanitizeSmokeFailure(null), { ok: false, error: 'Installed application smoke failed', stage: 'unknown' });
+  assert.deepEqual(sanitizeSmokeFailure({ error: 'Packaged runtime smoke failed', stage: 'backend-credentials', code: 'DESKTOP_IDENTITY_PARSE_FAILED', stdout: secret }), { ok: false, error: 'Packaged runtime smoke failed', stage: 'backend-credentials', code: 'DESKTOP_IDENTITY_PARSE_FAILED' });
 });
