@@ -8,9 +8,8 @@ import { prepareFullCleanup, takeCleanupFailure } from './lib/full-cleanup.mjs';
 import { GameRuntime } from './lib/runtime.mjs';
 import { runSmoke } from './lib/smoke.mjs';
 import { sanitizeSmokeFailure } from './lib/smoke-failure.mjs';
-import { credentials } from './lib/lan/credentials.mjs';
+import { loadDesktopCredentials as loadCredentials } from './lib/credentials.mjs';
 import { lanAddresses } from './lib/lan/network.mjs';
-import { execute } from './lib/lan/process.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(1);
@@ -64,28 +63,6 @@ function trustedSender(event) {
 async function start() {
   await initializeData(dataDir);
   const resources = app.isPackaged ? process.resourcesPath : path.join(directory, '.runtime');
-  const loadCredentials = async directory => {
-    try { return await credentials(directory, undefined, { run: async (file, args) => {
-      if (process.platform !== 'win32') throw Object.assign(new Error('Unexpected credential subprocess'), { code: 'DESKTOP_CREDENTIAL_HELPER_INVALID' });
-      const system = process.env.SystemRoot ?? 'C:\\Windows';
-      if (!path.isAbsolute(system) || !['whoami.exe', 'powershell.exe'].includes(file)) throw Object.assign(new Error('Invalid system credential helper'), { code: 'DESKTOP_CREDENTIAL_HELPER_INVALID' });
-      const result = await execute(path.join(system, 'System32', file === 'powershell.exe' ? 'WindowsPowerShell/v1.0/powershell.exe' : file), args);
-      if (result.code !== 0) throw Object.assign(new Error('Credential system command failed'), { code: file === 'whoami.exe' ? 'DESKTOP_IDENTITY_COMMAND_FAILED' : 'DESKTOP_ACL_COMMAND_FAILED' });
-      return result;
-    } }); }
-    catch (error) {
-      const codes = new Map([
-        ['Не удалось определить владельца файла кода.', 'DESKTOP_IDENTITY_PARSE_FAILED'],
-        ['Не удалось закрыть доступ к файлу кода ведущего.', 'DESKTOP_ACL_COMMAND_FAILED'],
-        ['Каталог данных должен быть обычной приватной папкой.', 'DESKTOP_CREDENTIAL_DIRECTORY_INVALID'],
-        ['Каталог данных принадлежит другому пользователю.', 'DESKTOP_CREDENTIAL_DIRECTORY_INVALID'],
-        ['Небезопасный файл кода ведущего.', 'DESKTOP_CREDENTIAL_FILE_INVALID'],
-        ['Файл кода повреждён; сохраните в нём один код длиной не менее 12 символов.', 'DESKTOP_CREDENTIAL_FILE_INVALID'],
-      ]);
-      if (!error?.code && codes.has(error?.message)) error.code = codes.get(error.message);
-      throw error;
-    }
-  };
   runtime = new GameRuntime({ executable: process.execPath, bootstrap: path.join(app.isPackaged ? resources : directory, 'bootstrap.mjs'), resources, dataDir, loadCredentials, build: app.getVersion() });
   runtime.on('change', sendState);
   if (options.smoke) {

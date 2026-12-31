@@ -52,6 +52,10 @@ jobs:
       - name: Require actual native runner architecture
         shell: bash
         run: node -e 'if(process.arch!==process.env.TARGET_ARCH)throw new Error(`Native runner expected ${process.env.TARGET_ARCH}, got ${process.arch}`)'
+      - name: Verify private Windows credentials before compilation
+        if: runner.os == 'Windows'
+        timeout-minutes: 2
+        run: node desktop/scripts/windows-credentials.mjs
       - name: Install build dependencies only
         shell: bash
         run: |
