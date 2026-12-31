@@ -29,6 +29,8 @@ npm run checksums --prefix desktop
 
 FFmpeg requires a C compiler, make, shell, tar and zlib development files on the **build machine**. Windows CI provides MSYS2/MinGW; macOS uses the platform SDK. Linux builds target the declared Ubuntu baseline. These tools are not downloaded on app startup or installed on the player's computer.
 
+On Windows, run the build from MSYS2 MINGW64 with `/mingw64/bin` first in `PATH` and run `export FFMPEG_BASH="$(cygpath -m /usr/bin/bash.exe)"` before the commands above. The build uses that explicit shell and keeps MSYS2 argument conversion enabled for the native compiler's temporary paths. A failed configure prints only the last 160 diagnostic lines and still fails the build. Linux CI installs a build-host `ffmpeg` solely to generate backend test media; the application continues to ship its own separately built LGPL ffprobe.
+
 `native-smoke.mjs` runs the actual release artifact: silent per-user NSIS install/uninstall on Windows, read-only DMG mount then copied `.app` on macOS, extracted AppImage on Linux. It uses disposable paths with spaces, real bundled Electron/Node and ffprobe, authenticated HTTP, a valid ZIP containing an original silent PCM WAV, rejected hostile origin, private public-board projection, stop/restart and persisted data. Reports contain no host code. Linux portable removal is tested; a system `.deb` install/uninstall is not claimed by that test. For a manually supplied packaged executable, the same native test mode is:
 
 ```text

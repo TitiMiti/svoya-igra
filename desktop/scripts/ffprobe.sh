@@ -14,12 +14,18 @@ case "${OSTYPE:-}" in msys*|cygwin*) set -- --target-os=mingw32 --extra-ldflags=
 # Separate LGPL executable, no GPL/nonfree/external autodetected libraries.
 # No network URL demuxing, encoders or muxers are needed for validation.
 # zlib is the system SDK lib on Unix and statically linked on Windows.
-./configure --disable-gpl --disable-nonfree --disable-version3 \
+if ! ./configure --disable-gpl --disable-nonfree --disable-version3 \
   --disable-autodetect --disable-network --disable-doc --disable-debug \
   --disable-x86asm --disable-programs --enable-ffprobe --enable-small \
   --disable-avdevice --disable-avfilter --disable-swscale \
   --disable-encoders --disable-muxers --disable-hwaccels --enable-zlib \
-  --disable-shared --enable-static "$@"
+  --disable-shared --enable-static "$@"; then
+  if [[ -f ffbuild/config.log ]]; then
+    printf '\nFFprobe configure failed; last 160 diagnostic lines:\n' >&2
+    tail -n 160 ffbuild/config.log >&2
+  fi
+  exit 1
+fi
 make -j"${FFMPEG_JOBS:-4}" ffprobe
 extension=''
 if [[ -f ffprobe.exe ]]; then extension='.exe'; fi

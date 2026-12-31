@@ -71,6 +71,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
+          export PATH="/mingw64/bin:/usr/bin:$PATH"
+          export FFMPEG_BASH="$(cygpath -m /usr/bin/bash.exe)"
+          command -v gcc
+          test "$(gcc -dumpmachine)" = x86_64-w64-mingw32
           npm run build:ffprobe --prefix desktop
           cp /mingw64/share/licenses/zlib/LICENSE desktop/.runtime/notices/LICENSE-zlib-Windows.txt
       - name: Build exact LGPL FFprobe (Unix)
@@ -87,7 +91,10 @@ jobs:
           npm run prepare:runtime --prefix desktop
       - name: Full backend regression (Linux fixtures use build-host FFmpeg)
         if: runner.os == 'Linux'
-        run: npm test --prefix backend
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          npm test --prefix backend
       - name: Backend desktop contracts on native Windows and macOS
         if: runner.os != 'Linux'
         working-directory: backend
