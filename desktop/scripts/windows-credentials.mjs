@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execute } from '../../scripts/lan/process.mjs';
 import { classifyAclFailure, sanitizeSmokeFailure } from '../lib/smoke-failure.mjs';
+import { credentialDiagnostic } from './credential-diagnostics.mjs';
 
 let temporary, outcome;
 try {
@@ -13,9 +14,16 @@ try {
   for (const name of ['credentials.mjs', 'process.mjs']) await fs.copyFile(new URL(`../../scripts/lan/${name}`, import.meta.url), new URL(`../lib/lan/${name}`, import.meta.url));
   const { loadDesktopCredentials, credentialExecutable } = await import('../lib/credentials.mjs');
   temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'svoya-credentials-'));
-  const first = await loadDesktopCredentials(temporary);
+  const knownCodes = [];
+  const redactions = { fixturePaths: [temporary, await fs.realpath(temporary)], profilePaths: [process.env.USERPROFILE, os.homedir()], knownCodes };
+  const diagnostic = failure => {
+    const line = credentialDiagnostic(failure, redactions);
+    if (line) console.error(line);
+  };
+  const first = await loadDesktopCredentials(temporary, { onCommandFailure: diagnostic });
+  knownCodes.push(first.passcode);
   if (first.file !== path.join(temporary, 'host-access.txt') || first.passcode.length < 12 || (await fs.readFile(first.file, 'utf8')).trim() !== first.passcode) throw Object.assign(new Error('Credential readback failed'), { code: 'DESKTOP_CREDENTIAL_READBACK_FAILED' });
-  const second = await loadDesktopCredentials(temporary);
+  const second = await loadDesktopCredentials(temporary, { onCommandFailure: diagnostic });
   if (second.passcode !== first.passcode) throw Object.assign(new Error('Credential reuse failed'), { code: 'DESKTOP_CREDENTIAL_REUSE_FAILED' });
   const literal = `'${first.file.replaceAll("'", "''")}'`;
   const script = `$ErrorActionPreference='Stop'; $user=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $acl=Get-Acl -LiteralPath ${literal}; $owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]); if($owner.Value -ne $user.Value){[Console]::Out.WriteLine('SVOYA_OWNER_MISMATCH'); exit 1}; if(-not $acl.AreAccessRulesProtected){[Console]::Out.WriteLine('SVOYA_ACL_INHERITED'); exit 1}; $rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])); if($rules.Count -ne 1){[Console]::Out.WriteLine('SVOYA_ACL_OTHER_RULES'); exit 1}; $rule=$rules[0]; if($rule.IsInherited -or $rule.IdentityReference.Value -ne $user.Value -or $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rule.FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl){[Console]::Out.WriteLine('SVOYA_ACL_OTHER_RULES'); exit 1}; [Console]::Out.WriteLine('SVOYA_CREDENTIAL_ACL_OK')`;

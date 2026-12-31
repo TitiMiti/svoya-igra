@@ -10,9 +10,18 @@ export function credentialExecutable(file) {
   return path.join(system, 'System32', file === 'powershell.exe' ? 'WindowsPowerShell/v1.0/powershell.exe' : file);
 }
 
-export async function loadDesktopCredentials(directory) {
+export async function loadDesktopCredentials(directory, { onCommandFailure } = {}) {
+  const observeFailure = async failure => {
+    // Only the synthetic CI preflight supplies this observer. Production has
+    // no observer and never logs command output. Diagnostics cannot change
+    // whether the original credential operation succeeds or fails.
+    if (typeof onCommandFailure === 'function') { try { await onCommandFailure(failure); } catch { /* Keep the original failure. */ } }
+  };
   try { return await credentials(directory, undefined, { run: async (file, args) => {
-    const result = await execute(credentialExecutable(file), args);
+    let result;
+    try { result = await execute(credentialExecutable(file), args); }
+    catch (error) { await observeFailure({ file, error }); throw error; }
+    if (result.code !== 0) await observeFailure({ file, result });
     if (result.code !== 0) throw Object.assign(new Error('Credential system command failed'), { code: file === 'whoami.exe' ? 'DESKTOP_IDENTITY_COMMAND_FAILED' : classifyAclFailure(result.stderr) });
     return result;
   } }); }
