@@ -10,7 +10,8 @@ cd "$work/ffmpeg-$version"
 # Empty positional parameters are safe with nounset in macOS Bash 3.2; an
 # empty array expansion is not. Keep these native flags separate arguments.
 set --
-case "${OSTYPE:-}" in msys*|cygwin*) set -- --target-os=mingw32 --extra-ldflags=-static ;; esac
+target=ffprobe
+case "${OSTYPE:-}" in msys*|cygwin*) set -- --target-os=mingw32 --extra-ldflags=-static; target=ffprobe.exe ;; esac
 # Separate LGPL executable, no GPL/nonfree/external autodetected libraries.
 # No network URL demuxing, encoders or muxers are needed for validation.
 # zlib is the system SDK lib on Unix and statically linked on Windows.
@@ -26,7 +27,7 @@ if ! ./configure --disable-gpl --disable-nonfree --disable-version3 \
   fi
   exit 1
 fi
-make -j"${FFMPEG_JOBS:-4}" ffprobe
+make -j"${FFMPEG_JOBS:-4}" "$target"
 extension=''
 if [[ -f ffprobe.exe ]]; then extension='.exe'; fi
 cp "ffprobe$extension" "$desktop_root/.runtime/bin/ffprobe$extension"
