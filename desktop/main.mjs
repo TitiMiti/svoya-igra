@@ -7,6 +7,7 @@ import { initializeData, defaultDataDir, clearGameData, dataSummary } from './li
 import { prepareFullCleanup, takeCleanupFailure } from './lib/full-cleanup.mjs';
 import { GameRuntime } from './lib/runtime.mjs';
 import { runSmoke } from './lib/smoke.mjs';
+import { sanitizeSmokeFailure } from './lib/smoke-failure.mjs';
 import { credentials } from './lib/lan/credentials.mjs';
 import { lanAddresses } from './lib/lan/network.mjs';
 import { execute } from './lib/lan/process.mjs';
@@ -74,7 +75,9 @@ async function start() {
   if (options.smoke) {
     let report;
     try { report = await runSmoke({ runtime, options, resources, appPath: app.getAppPath(), packaged: app.isPackaged }); }
-    catch { report = { ok: false, error: 'Packaged runtime smoke failed', stage: runtime.smokeStage ?? 'startup' }; }
+    catch (error) {
+      report = sanitizeSmokeFailure({ error: 'Packaged runtime smoke failed', stage: runtime.smokeStage ?? 'startup', code: error?.code });
+    }
     finally { await runtime.stop(); }
     await fs.writeFile(options.report, JSON.stringify(report, null, 2));
     app.exit(report.ok ? 0 : 1); return;

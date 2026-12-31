@@ -49,6 +49,7 @@ nsis:
   deleteAppDataOnUninstall: false
   runAfterFinish: false
 mac:
+  minimumSystemVersion: '15.0'
   target: dmg
   category: public.app-category.games
   icon: assets/icon.icns
@@ -71,3 +72,14 @@ linux:
 publish: null
 deb:
   compression: gz
+  depends:
+    - libc6 (>= 2.35)
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0

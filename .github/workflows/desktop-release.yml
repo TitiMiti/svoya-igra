@@ -101,11 +101,14 @@ jobs:
         shell: bash
         run: node --import tsx --test tests/desktop-*.test.ts
       - name: Build offline installers
+        id: package
         shell: bash
         run: npm run dist --prefix desktop -- --${{ matrix.platform == 'darwin' && 'mac' || matrix.platform == 'win32' && 'win' || 'linux' }} --${{ matrix.arch }}
       - name: Smoke the installed or extracted release artifact
+        id: smoke
         run: node desktop/scripts/native-smoke.mjs
       - name: Include exact FFmpeg source and complete notices
+        if: always() && steps.package.outcome == 'success'
         shell: bash
         run: |
           cp desktop/.runtime/sources/ffmpeg-9.0.3.tar.xz desktop/release/
@@ -113,8 +116,9 @@ jobs:
           cp desktop/scripts/ffprobe.sh desktop/release/ffmpeg-build.sh
           npm run checksums --prefix desktop
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.package.outcome == 'success'
         with:
-          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          name: ${{ steps.smoke.outcome == 'success' && 'desktop' || 'desktop-failed-smoke' }}-${{ matrix.platform }}-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 1
           path: |

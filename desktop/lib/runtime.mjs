@@ -48,7 +48,7 @@ export class GameRuntime extends EventEmitter {
         this.exited = new Promise(resolve => child.once('close', resolve));
         try {
           await new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => reject(new Error('Игра не запустилась за 30 секунд.')), 30000);
+            const timeout = setTimeout(() => reject(Object.assign(new Error('Игра не запустилась за 30 секунд.'), { code: 'DESKTOP_READY_TIMEOUT' })), 30000);
             const finish = error => {
               clearTimeout(timeout); child.off('message', message); child.off('error', failed); child.off('exit', died);
               error ? reject(error) : resolve();
@@ -57,8 +57,8 @@ export class GameRuntime extends EventEmitter {
               if (value?.type === 'svoya:ready' && value.instanceId === instanceId && value.port === this.port) finish();
               if (value?.type === 'svoya:error') finish(Object.assign(new Error('Не удалось запустить сервер игры.'), { code: value.code }));
             };
-            const failed = () => finish(new Error('Не удалось запустить встроенный runtime.'));
-            const died = () => finish(new Error('Встроенный сервер завершился при запуске.'));
+            const failed = () => finish(Object.assign(new Error('Не удалось запустить встроенный runtime.'), { code: 'DESKTOP_SPAWN_FAILED' }));
+            const died = () => finish(Object.assign(new Error('Встроенный сервер завершился при запуске.'), { code: 'DESKTOP_CHILD_EXITED' }));
             child.on('message', message); child.once('error', failed); child.once('exit', died);
           });
           if (this.status !== 'starting') throw new Error('Запуск отменён.');

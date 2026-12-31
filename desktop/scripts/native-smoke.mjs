@@ -1,10 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import { initializeData } from '../lib/data.mjs';
+import { sanitizeSmokeFailure } from '../lib/smoke-failure.mjs';
 const { extractFile } = createRequire(import.meta.url)('@electron/asar');
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const release = path.join(desktop, 'release');
@@ -12,6 +14,51 @@ const fixture = await fs.mkdtemp(path.join(desktop, '.runtime', 'installed app w
 const data = path.join(fixture, 'private game data');
 const reportFile = path.join(fixture, 'result.json');
 const files = await fs.readdir(release);
+async function reportFailure() {
+  let original;
+  try { original = JSON.parse(await fs.readFile(reportFile, 'utf8')); } catch { /* No report if failure preceded app startup. */ }
+  const safe = sanitizeSmokeFailure(original);
+  console.error(JSON.stringify(safe));
+  await fs.writeFile(path.join(release, `smoke-failure-${process.platform}-${process.arch}.json`), JSON.stringify(safe, null, 2));
+}
+async function macMinimumVersion(install) {
+  const capture = promisify(execFile);
+  const { stdout } = await capture('plutil', ['-extract', 'LSMinimumSystemVersion', 'raw', '-o', '-', path.join(install, 'Contents', 'Info.plist')]);
+  const advertised = stdout.trim();
+  const numeric = value => {
+    assert(/^\d+(?:\.\d+){0,2}$/.test(value), 'Invalid macOS minimum version');
+    const [major, minor = 0, patch = 0] = value.split('.').map(Number);
+    return major * 1000000 + minor * 1000 + patch;
+  };
+  let bundled = '0', machFiles = 0;
+  const magic = new Set([0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca]);
+  async function inspect(directory) {
+    for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) { await inspect(file); continue; }
+      if (!entry.isFile()) continue; // Do not follow framework or foreign symlinks.
+      const handle = await fs.open(file, 'r');
+      const header = Buffer.alloc(4);
+      let bytesRead;
+      try { ({ bytesRead } = await handle.read(header, 0, 4, 0)); } finally { await handle.close(); }
+      if (bytesRead !== 4 || !magic.has(header.readUInt32BE())) continue;
+      const { stdout: commands } = await capture('otool', ['-l', file], { maxBuffer: 2 * 1024 * 1024 });
+      let found = false;
+      for (const command of commands.split(/Load command \d+/)) {
+        const minimum = /\bcmd LC_BUILD_VERSION\b/.test(command) ? command.match(/^\s*minos ([\d.]+)\s*$/m)?.[1] : /\bcmd LC_VERSION_MIN_MACOSX\b/.test(command) ? command.match(/^\s*version ([\d.]+)\s*$/m)?.[1] : null;
+        if (!minimum) continue;
+        found = true; if (numeric(minimum) > numeric(bundled)) bundled = minimum;
+      }
+      assert(found, 'Bundled Mach-O has no macOS minimum version'); machFiles++;
+    }
+  }
+  await inspect(install);
+  console.log(JSON.stringify({ macMinimumSystemVersion: advertised, macBundledMinimum: bundled, machFiles }));
+  assert(machFiles >= 2, 'Expected bundled Electron and ffprobe Mach-O files');
+  assert.equal(advertised, '15.0');
+  assert(numeric(advertised) >= numeric(bundled), 'App minimum is below a bundled Mach-O minimum');
+  return { advertised, bundled };
+}
 async function run(executable, args, settings = {}, expectedCode = 0, timeoutMs = 90000) {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, { stdio: 'inherit', windowsHide: true, ...settings });
@@ -52,11 +99,17 @@ await run(executable, ['--smoke-test', '--localhost', '--data-dir=' + unmarked, 
 assert.deepEqual(await fs.readdir(unmarked), ['keep.txt']);
 assert.equal(await fs.readFile(path.join(unmarked, 'keep.txt'), 'utf8'), 'Existing user files must remain unchanged.\n');
 assert.deepEqual(JSON.parse(await fs.readFile(refusedReport, 'utf8')), { ok: false, error: 'Desktop startup failed', stage: 'data-directory' });
-await run(executable, ['--smoke-test', '--localhost', '--data-dir=' + data, '--smoke-report=' + reportFile, ...headless]);
+try { await run(executable, ['--smoke-test', '--localhost', '--data-dir=' + data, '--smoke-report=' + reportFile, ...headless]); }
+catch (error) { await reportFailure(); throw error; }
 const report = JSON.parse(await fs.readFile(reportFile, 'utf8'));
 assert(report.ok, JSON.stringify(report));
 assert(report.packaged); assert(report.resources.includes(install));
 report.checks.unmarkedDataRefusal = true;
+if (process.platform === 'darwin') {
+  const minimum = await macMinimumVersion(install);
+  report.macMinimumSystemVersion = minimum.advertised; report.macBundledMinimum = minimum.bundled;
+  report.checks.macMinimumVersion = true;
+}
 // Test the exact packaged helper through the installed Electron executable on
 // every native runner, without introducing a destructive product test flag.
 const helperFile = path.join(fixture, 'packaged-full-cleanup.mjs');
