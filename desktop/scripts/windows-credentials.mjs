@@ -4,6 +4,7 @@ import os from 'node:os';
 import { execute } from '../../scripts/lan/process.mjs';
 import { classifyAclFailure, sanitizeSmokeFailure } from '../lib/smoke-failure.mjs';
 import { credentialDiagnostic } from './credential-diagnostics.mjs';
+import { powerShellEnvironment } from '../lib/windows-powershell.mjs';
 
 let temporary, outcome;
 try {
@@ -27,7 +28,7 @@ try {
   if (second.passcode !== first.passcode) throw Object.assign(new Error('Credential reuse failed'), { code: 'DESKTOP_CREDENTIAL_REUSE_FAILED' });
   const literal = `'${first.file.replaceAll("'", "''")}'`;
   const script = `$ErrorActionPreference='Stop'; $user=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $acl=Get-Acl -LiteralPath ${literal}; $owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]); if($owner.Value -ne $user.Value){[Console]::Out.WriteLine('SVOYA_OWNER_MISMATCH'); exit 1}; if(-not $acl.AreAccessRulesProtected){[Console]::Out.WriteLine('SVOYA_ACL_INHERITED'); exit 1}; $rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])); if($rules.Count -ne 1){[Console]::Out.WriteLine('SVOYA_ACL_OTHER_RULES'); exit 1}; $rule=$rules[0]; if($rule.IsInherited -or $rule.IdentityReference.Value -ne $user.Value -or $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rule.FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl){[Console]::Out.WriteLine('SVOYA_ACL_OTHER_RULES'); exit 1}; [Console]::Out.WriteLine('SVOYA_CREDENTIAL_ACL_OK')`;
-  const checked = await execute(credentialExecutable('powershell.exe'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { timeout: 30000 });
+  const checked = await execute(credentialExecutable('powershell.exe'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { env: powerShellEnvironment(), timeout: 30000 });
   if (checked.code !== 0 || checked.stdout.trim() !== 'SVOYA_CREDENTIAL_ACL_OK') {
     const codes = new Map([['SVOYA_OWNER_MISMATCH', 'DESKTOP_ACL_OWNER_MISMATCH'], ['SVOYA_ACL_INHERITED', 'DESKTOP_ACL_NOT_PROTECTED'], ['SVOYA_ACL_OTHER_RULES', 'DESKTOP_ACL_NOT_OWNER_ONLY']]);
     throw Object.assign(new Error('Credential ACL verification failed'), { code: codes.get(checked.stdout.trim()) ?? classifyAclFailure(checked.stderr) });

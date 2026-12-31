@@ -2,6 +2,7 @@ import path from 'node:path';
 import { credentials } from './lan/credentials.mjs';
 import { execute } from './lan/process.mjs';
 import { classifyAclFailure } from './smoke-failure.mjs';
+import { powerShellEnvironment } from './windows-powershell.mjs';
 
 export function credentialExecutable(file) {
   if (process.platform !== 'win32') throw Object.assign(new Error('Unexpected credential subprocess'), { code: 'DESKTOP_CREDENTIAL_HELPER_INVALID' });
@@ -19,7 +20,7 @@ export async function loadDesktopCredentials(directory, { onCommandFailure } = {
   };
   try { return await credentials(directory, undefined, { run: async (file, args) => {
     let result;
-    try { result = await execute(credentialExecutable(file), args); }
+    try { result = await execute(credentialExecutable(file), args, file === 'powershell.exe' ? { env: powerShellEnvironment() } : {}); }
     catch (error) { await observeFailure({ file, error }); throw error; }
     if (result.code !== 0) await observeFailure({ file, result });
     if (result.code !== 0) throw Object.assign(new Error('Credential system command failed'), { code: file === 'whoami.exe' ? 'DESKTOP_IDENTITY_COMMAND_FAILED' : classifyAclFailure(result.stderr) });
